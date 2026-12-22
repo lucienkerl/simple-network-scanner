@@ -1,0 +1,82 @@
+# Builds both apps. A tag "v<version>" also publishes them as a GitHub release, which is where the apps look for updates.
+# Started by hand it only builds, the files are then attached to the run.
+name: Release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+permissions: { contents: read }
+
+jobs:
+  mac:
+    runs-on: xcode-27
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the version
+        if: github.ref_type == 'tag'
+        run: grep -qF "CFBundleShortVersionString: \"${GITHUB_REF_NAME#v}\"" project.yml
+      - run: sudo xcode-select -s /Applications/Xcode_27.3.app
+      - run: swift test --package-path ScanKit
+      - name: Load certificate and notary credentials
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"; password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf %s "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          xcrun notarytool store-credentials release --keychain "$keychain" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id 4JT3V7XVXM
+          echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+      - run: ./release-mac.sh
+        env: { NOTARY_PROFILE: release }
+      - name: Remove the credentials
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: |
+            build/release/*.dmg
+            build/release/*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - name: Compare the tag with the version
+        if: github.ref_type == 'tag'
+        run: if (([xml](Get-Content Windows\App\NetworkScanner.csproj)).SelectSingleNode('//Version').InnerText -ne $env:GITHUB_REF_NAME.Substring(1)) { throw 'The tag does not match the version of the app.' }
+      - run: dotnet test Windows\ScanKit.Tests
+      - run: .\Windows\publish.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: Windows/dist/*.exe
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      # The release becomes visible only once all files are uploaded.
+      - run: |
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "Simple Network Scanner ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

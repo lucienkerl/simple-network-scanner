@@ -65,8 +65,9 @@ swift test --package-path ScanKit
 ## Releasing
 
 1. Raise the version in `project.yml` (then run `xcodegen`) and in `Windows/App/NetworkScanner.csproj`.
-2. Run `NOTARY_PROFILE=<profile> ./release-mac.sh` on a Mac and `Windows\publish.ps1` on Windows.
-3. Create a GitHub release with the tag `v<version>` and attach the DMG, the ZIP and both setups. The apps look for exactly these file names.
+2. Push a tag, for example `git tag v0.5.1 && git push origin v0.5.1`. The [Release workflow](.github/workflows/release.yml) builds and tests both apps, has Apple notarize the Mac app and publishes everything as a GitHub release.
+
+Started by hand under Actions, the workflow only builds and attaches the files to the run. The certificate and the Apple credentials are secrets of the environment `release`, stored with `.github/set-secrets.sh`. To build locally, run `NOTARY_PROFILE=<profile> ./release-mac.sh` on a Mac and `Windows\publish.ps1` on Windows.
 
 ## License
 

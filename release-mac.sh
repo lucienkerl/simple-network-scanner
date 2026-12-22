@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Builds the Mac app, signs it, has Apple notarize it and writes DMG (first install) and ZIP (automatic update) to build/release.
 #   NOTARY_PROFILE   profile created with "xcrun notarytool store-credentials". Without it the app is only signed.
+#   NOTARY_KEYCHAIN  keychain that holds the profile, if it is not the login keychain
 set -euo pipefail
 cd "$(dirname "$0")"
 identity="Developer ID Application"; out=build/release; app="$out/Simple Network Scanner.app"
@@ -10,7 +11,7 @@ ditto "build/Build/Products/Release/Simple Network Scanner.app" "$app"
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
 codesign --verify --strict --deep "$app"
 
-notarize() { xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait; }
+notarize() { xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait; }
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   ditto -c -k --keepParent "$app" $out/notarize.zip; notarize $out/notarize.zip; rm $out/notarize.zip
   xcrun stapler staple "$app"
