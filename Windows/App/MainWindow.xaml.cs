@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     {
         Current = this;
         InitializeComponent();
-        Title = L("Network Scanner"); ExtendsContentIntoTitleBar = true; SetTitleBar(Bar);
+        Title = "Simple Network Scanner"; ExtendsContentIntoTitleBar = true; SetTitleBar(Bar);
         AppWindow.SetIcon("Assets/NetworkScanner.ico");
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         // Otherwise the caption buttons do not follow the theme of the content.

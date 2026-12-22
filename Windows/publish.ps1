@@ -6,7 +6,7 @@ New-Item -ItemType Directory -Force dist | Out-Null
 function Run { & dotnet @args; if ($LASTEXITCODE) { throw "dotnet $($args[0]) failed" } }
 Run build Setup -c Release -v q --nologo -o dist\remover
 foreach ($a in $Arch) {
-    $out = "dist\app-$a"; $zip = "dist\NetworkScanner-$version-$a.zip"
+    $out = "dist\app-$a"; $zip = "dist\SimpleNetworkScanner-$version-$a.zip"
     if (Test-Path $out) { Remove-Item $out -Recurse }
     Run publish App -c Release -r "win-$a" "-p:Platform=$a" -v q --nologo -o $out
     if (Test-Path $zip) { Remove-Item $zip }
@@ -14,7 +14,7 @@ foreach ($a in $Arch) {
     # The setup additionally contains the uninstaller.
     $payload = "dist\payload-$a.zip"; Copy-Item $zip $payload -Force; Compress-Archive dist\remover\Uninstall.exe $payload -Update
     Run build Setup -c Release -v q --nologo "-p:Payload=$PSScriptRoot\$payload" "-p:IntermediateOutputPath=obj\$a\" -o "dist\setup-$a"
-    Move-Item "dist\setup-$a\NetworkScanner-Setup.exe" "dist\NetworkScanner-Setup-$version-$a.exe" -Force
+    Move-Item "dist\setup-$a\SimpleNetworkScanner-Setup.exe" "dist\SimpleNetworkScanner-Setup-$version-$a.exe" -Force
     Remove-Item $payload, "dist\setup-$a" -Recurse
 }
 Remove-Item dist\remover -Recurse

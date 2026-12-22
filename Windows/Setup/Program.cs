@@ -11,13 +11,13 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 /// Installs the app to %LOCALAPPDATA%\Programs. Switches: /S = no prompts, /uninstall = remove.
-/// Folder and registry key keep the German name of the first version, so that updates find it.
+/// Folder and registry key keep the name of the first version, so that updates find it.
 static class Program
 {
     const string Id = "Netzwerkscanner", Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Netzwerkscanner";
     static readonly bool IsGerman = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
     static string T(string english, string german) => IsGerman ? german : english;
-    static readonly string Name = T("Network Scanner", "Netzwerkscanner");
+    const string Name = "Simple Network Scanner";
     static readonly string Target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Id);
     static string Shortcut(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), name + ".lnk");
     static readonly string Exe = Path.Combine(Target, "NetworkScanner.exe");
@@ -49,7 +49,7 @@ static class Program
             string path; try { path = p.MainModule.FileName; } catch (Exception) { continue; } // belongs to another user
             if (!path.StartsWith(Target, StringComparison.OrdinalIgnoreCase)) continue;
             p.CloseMainWindow();
-            if (!p.WaitForExit(8000)) throw new InvalidOperationException(T("Network Scanner is still running. Quit it and try again.", "Der Netzwerkscanner läuft noch. Beende ihn und versuche es noch einmal."));
+            if (!p.WaitForExit(8000)) throw new InvalidOperationException(T("Simple Network Scanner is still running. Quit it and try again.", "Simple Network Scanner läuft noch. Beende die App und versuche es noch einmal."));
         }
     }
 
@@ -89,14 +89,14 @@ static class Program
         }
     }
 
-    /// The name depends on the language that was active during installation.
-    static void RemoveShortcuts() { File.Delete(Shortcut("Network Scanner")); File.Delete(Shortcut("Netzwerkscanner")); }
+    /// The first version used the German name.
+    static void RemoveShortcuts() { File.Delete(Shortcut(Name)); File.Delete(Shortcut("Netzwerkscanner")); }
 
     static int Uninstall(bool silent, bool moved)
     {
         if (!moved)
         {
-            if (!silent && MessageBox.Show(T("Remove Network Scanner? History, your own names and settings are kept.", "Netzwerkscanner entfernen? Verlauf, eigene Namen und Einstellungen bleiben erhalten."), Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 0;
+            if (!silent && MessageBox.Show(T("Remove Simple Network Scanner? History, your own names and settings are kept.", "Simple Network Scanner entfernen? Verlauf, eigene Namen und Einstellungen bleiben erhalten."), Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 0;
             CloseApp();
             // A running program cannot delete itself, so a copy takes over.
             var copy = Path.Combine(Path.GetTempPath(), "NetworkScanner-Uninstall.exe");
@@ -108,7 +108,7 @@ static class Program
             try { Directory.Delete(Target, true); } catch (Exception e) when (i < 20 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(300); }
         RemoveShortcuts();
         Registry.CurrentUser.DeleteSubKey(Key, false);
-        if (!silent) MessageBox.Show(T("Network Scanner has been removed.", "Netzwerkscanner wurde entfernt."), Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!silent) MessageBox.Show(T("Simple Network Scanner has been removed.", "Simple Network Scanner wurde entfernt."), Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 3 127.0.0.1 >nul & del \"{Assembly.GetExecutingAssembly().Location}\"") { UseShellExecute = false, CreateNoWindow = true });
         return 0;
     }
@@ -121,7 +121,7 @@ static class Program
             AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96);
             Font = new Font("Segoe UI", 9.75f); BackColor = Color.White; Text = Name; Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(440, 190);
-            var title = new Label { Text = isUpdate ? T("Update Network Scanner", "Netzwerkscanner aktualisieren") : T("Install Network Scanner", "Netzwerkscanner installieren"), Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(22, 20) };
+            var title = new Label { Text = isUpdate ? T("Update Simple Network Scanner", "Simple Network Scanner aktualisieren") : T("Install Simple Network Scanner", "Simple Network Scanner installieren"), Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(22, 20) };
             var text = new Label { Text = isUpdate ? T("History and settings are kept.", "Verlauf und Einstellungen bleiben erhalten.") : T("Installs only for your user account. Administrator rights are not required.", "Wird nur für dein Benutzerkonto eingerichtet. Administratorrechte sind nicht nötig."), Location = new Point(25, 60), Size = new Size(395, 44) };
             var bar = new ProgressBar { Location = new Point(25, 108), Size = new Size(390, 6), Maximum = 1000, Visible = false };
             var ok = new Button { Text = isUpdate ? T("Update", "Aktualisieren") : T("Install", "Installieren"), Location = new Point(295, 140), Size = new Size(120, 32), FlatStyle = FlatStyle.System };
@@ -132,7 +132,7 @@ static class Program
             {
                 if (done) { Process.Start(new ProcessStartInfo(Exe) { WorkingDirectory = Target }); Close(); return; }
                 busy = true; ok.Enabled = false; bar.Visible = true; text.Text = T("Installing", "Wird installiert");
-                try { await Task.Run(() => Install(v => BeginInvoke((Action)(() => bar.Value = (int)(v * 1000))))); title.Text = T("Done", "Fertig"); text.Text = T("You can find Network Scanner in the Start menu.", "Du findest den Netzwerkscanner im Startmenü."); ok.Text = T("Open", "Starten"); done = true; }
+                try { await Task.Run(() => Install(v => BeginInvoke((Action)(() => bar.Value = (int)(v * 1000))))); title.Text = T("Done", "Fertig"); text.Text = T("You can find Simple Network Scanner in the Start menu.", "Du findest Simple Network Scanner im Startmenü."); ok.Text = T("Open", "Starten"); done = true; }
                 catch (Exception e) { text.Text = e.Message; ok.Text = T("Try Again", "Erneut versuchen"); }
                 busy = false; ok.Enabled = true; bar.Visible = false; ok.Focus();
             };

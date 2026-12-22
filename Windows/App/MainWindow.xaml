@@ -7,7 +7,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TitleBar x:Name="Bar" Title="{local:Tr Key='Network Scanner'}" IsPaneToggleButtonVisible="True">
+        <TitleBar x:Name="Bar" Title="Simple Network Scanner" IsPaneToggleButtonVisible="True">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/NetworkScanner.ico" />
             </TitleBar.IconSource>

@@ -6,10 +6,10 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName Condition="'$(Payload)' != ''">NetworkScanner-Setup</AssemblyName>
+    <AssemblyName Condition="'$(Payload)' != ''">SimpleNetworkScanner-Setup</AssemblyName>
     <AssemblyName Condition="'$(Payload)' == ''">Uninstall</AssemblyName>
-    <AssemblyTitle>Network Scanner Setup</AssemblyTitle>
-    <Product>Network Scanner</Product>
+    <AssemblyTitle>Simple Network Scanner Setup</AssemblyTitle>
+    <Product>Simple Network Scanner</Product>
     <Version>0.4.0</Version>
     <ApplicationIcon>..\App\Assets\NetworkScanner.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

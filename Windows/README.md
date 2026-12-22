@@ -1,4 +1,4 @@
-# Network Scanner for Windows
+# Simple Network Scanner for Windows
 
 Same features as the Mac app, built with WinUI 3 for Windows 10 (version 2004 or later) and Windows 11, x64 and ARM64. The interface is English or German, depending on the display language of Windows.
 
