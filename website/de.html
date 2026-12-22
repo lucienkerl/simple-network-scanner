@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Netzwerkscanner</title>
+<meta name="description" content="Listet die Geräte im Netzwerk mit IP Adresse, MAC Adresse, Hersteller und offenen Ports.">
+<meta name="claude:search" content="Netzwerkscanner One-Pager: deutsche Produktseite der Mac-App mit Screenshots, Funktionen und Download">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161617);--ink:light-dark(#1d1d1f,#f2f2f3);--mut:light-dark(#62626a,#a2a2aa);--line:light-dark(#dcdce0,#36363a);--blue:light-dark(#0a62d8,#6aa9ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main,footer{max-width:1080px;margin:auto;padding-inline:max(20px,4vw)}
+a{color:var(--blue)}img{display:block;max-width:100%;height:auto}
+header{display:grid;grid-template-columns:72px 1fr auto;gap:20px;align-items:center;padding-block:clamp(36px,6vw,72px) clamp(28px,4vw,44px)}
+header img{width:88px;margin:-9px}h1{font-size:clamp(30px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:650}
+header p{margin:0;color:var(--mut);max-width:44ch}
+.dl{display:grid;gap:7px;justify-items:start;font-size:14px;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;background:#0a62d8;color:#fff;font-size:16px;font-weight:550;text-decoration:none}.btn:hover{background:#0850b2}
+.shot{filter:drop-shadow(0 1px 1px #0003) drop-shadow(0 18px 34px #0000002e)}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(24px,4vw,52px);align-items:start;padding-block:clamp(44px,6vw,76px);border-top:1px solid var(--line)}
+.first{margin-top:clamp(52px,7vw,88px)}h2{font-size:25px;line-height:1.2;letter-spacing:-.01em;margin:0 0 10px;font-weight:650}section p{margin:0 0 .8em;color:var(--mut);max-width:46ch}
+section img{border:1px solid var(--line);border-radius:10px}
+dl{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px clamp(24px,4vw,52px);margin:0}dt{font-weight:600}dd{margin:3px 0 0;color:var(--mut);font-size:16px;line-height:1.5}
+footer{padding-block:26px 48px;color:var(--mut);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 28px}
+@media(max-width:760px){header{grid-template-columns:64px 1fr}header img{width:64px}.dl{grid-column:1/-1}section{grid-template-columns:1fr}dl{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){dl{grid-template-columns:1fr}}
+footer{position:relative}footer::before{content:"";position:absolute;top:0;left:max(20px,4vw);right:max(20px,4vw);border-top:1px solid var(--line)}
+footer{padding-inline:max(20px,4vw)}h2{font-size:21px}section p{font-size:16px}section p:last-child{margin-bottom:0}section{padding-block:clamp(36px,4.5vw,56px)}
+.device{max-width:300px;width:100%}.wide{grid-column:1/-1;margin:0 0 -12px}
+.text{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(24px,4vw,52px)}.text p{max-width:58ch}
+.cap{color:var(--mut);font-size:14px;margin:14px 0 0}
+.lang{display:flex;justify-content:flex-end;gap:16px;padding-top:18px;font-size:14px}.lang span{color:var(--mut)}
+header{padding-top:clamp(20px,3vw,36px)}
+@media(max-width:760px){.text{grid-template-columns:1fr}.text p{margin-bottom:.8em}.wide{margin-bottom:0}}
+</style></head><body><main>
+<nav class="lang"><a href="index.html" hreflang="en" lang="en">English</a><span aria-current="page">Deutsch</span></nav>
+<header><img src="img/icon.webp" alt="" width="88" height="88"><div><h1>Netzwerkscanner</h1><p>Listet die Geräte im Netzwerk mit IP&#8209;Adresse, MAC&#8209;Adresse, Hersteller und offenen Ports.</p></div>
+<div class="dl"><a class="btn" href="#download">Für Mac laden</a><span>Version 0.4, ab macOS 15<br>Windows-Version in Arbeit</span></div></header>
+<picture class="shot"><source srcset="img/de-main-dark.webp" media="(prefers-color-scheme:dark)"><img class="shot" src="img/de-main.webp" width="1960" height="1138" alt="Hauptfenster mit einer Liste von 17 Geräten und den Details zu einem Wechselrichter"></picture>
+<p class="cap">Hauptfenster nach einem Scan. Die Geräte in allen Bildern sind erfunden.</p>
+<section class="first"><h2 class="wide">Geräte finden</h2><div class="wide text" style="margin:0"><p>Das eigene Netz ist beim Start schon eingetragen, der Bereich lässt sich ändern. Der Scan prüft darin jede Adresse.</p><p>Gesucht wird per Ping, ARP und über offene Ports. So tauchen auch Geräte auf, die nicht auf Ping antworten.</p></div></section>
+<section><div><h2>Details zum Gerät</h2><p>Aus Hersteller, Bonjour, offenen Ports und Weboberfläche leitet die App ab, um was für ein Gerät es sich handelt. Unter „Erkannt an“ steht, woran sie das festmacht.</p><p>Erkannt werden unter anderem ESPHome, WLED, Shelly, Tasmota, Modbus TCP, Loxone, Synology, Proxmox, Home Assistant, Kameras und Drucker.</p></div><picture class="device"><source srcset="img/de-device-dark.webp" media="(prefers-color-scheme:dark)"><img class="device" src="img/de-device.webp" width="560" height="1036" alt="Detailansicht mit IP-Adresse, Erkennungsmerkmalen und offenen Ports"></picture></section>
+<section><div><h2>Neue Geräte</h2><p>Jeder Scan wird mit dem vorherigen verglichen. Geräte, die vorher nicht da waren, stehen in einem eigenen Abschnitt über den bekannten.</p></div><picture><source srcset="img/de-new-dark.webp" media="(prefers-color-scheme:dark)"><img src="img/de-new.webp" width="1460" height="392" alt="Vier Geräte im Abschnitt „Neu seit dem letzten Scan“"></picture></section>
+<section><div><h2>Filter</h2><p>Die Liste lässt sich auf einen Dienst oder Port einschränken, zum Beispiel auf alle Geräte mit Modbus.</p></div><picture><source srcset="img/de-filter-dark.webp" media="(prefers-color-scheme:dark)"><img src="img/de-filter.webp" width="1460" height="298" alt="Liste mit drei Geräten, gefiltert auf Modbus"></picture></section>
+<section><div><h2>Ein Gerät beim Anschließen finden</h2><p>Die App erfasst zuerst alle vorhandenen Geräte. Wird danach ein Gerät angeschlossen, erscheint nur dieses mit seiner IP&#8209;Adresse.</p><p>In der App heißt die Funktion „Einsteck&#8209;Modus“.</p></div><picture><source srcset="img/de-connected-dark.webp" media="(prefers-color-scheme:dark)"><img src="img/de-connected.webp" width="1740" height="394" alt="Zwei gerade angeschlossene Geräte mit ihren IP-Adressen"></picture></section>
+<section><div><h2>Geräte mit unpassender IP&#8209;Adresse</h2><p>Manche Geräte haben ab Werk eine feste Adresse, etwa 192.168.1.108. Liegt sie außerhalb des eigenen Netzes, findet der normale Scan sie nicht.</p><p>Dafür gibt es eine eigene Suche. Sie prüft übliche Werksnetze am selben Kabel oder WLAN. macOS fragt dabei nach dem Passwort.</p></div><picture><source srcset="img/de-foreign-dark.webp" media="(prefers-color-scheme:dark)"><img src="img/de-foreign.webp" width="1740" height="398" alt="Eine Kamera mit 192.168.1.108 und ein Gerät mit 192.168.127.254"></picture></section>
+<section><div><h2>Netze hinter VPN oder Tailscale</h2><p>Entfernte Netze werden wie das eigene gescannt. MAC&#8209;Adressen kommen durch das VPN allerdings nicht an.</p><p>Wenn auf dem Router vor Ort ein SSH&#8209;Zugang eingerichtet ist, kann die App sie dort abfragen.</p></div><picture><source srcset="img/de-vpn-dark.webp" media="(prefers-color-scheme:dark)"><img src="img/de-vpn.webp" width="1740" height="502" alt="Scan des Netzes 10.30.0.0/24 über Tailscale"></picture></section>
+<section><h2 class="wide">Weitere Funktionen</h2><dl><div><dt>Alle Ports prüfen</dt><dd>Prüft bei einem einzelnen Gerät alle 65.535 TCP-Ports.</dd></div><div><dt>Eigene Ports</dt><dd>Weitere Ports lassen sich dauerhaft oder nur für einen Scan eintragen.</dd></div><div><dt>Namen und Notizen</dt><dd>Geräte können umbenannt und mit einer Notiz versehen werden.</dd></div><div><dt>Nicht gefundene Geräte</dt><dd>Zeigt Geräte, die früher da waren und beim letzten Scan fehlten.</dd></div><div><dt>CSV-Export</dt><dd>Speichert die Geräteliste als Datei, zum Beispiel für Excel.</dd></div><div><dt>Wake-on-LAN</dt><dd>Weckt Geräte im eigenen Netz, wenn sie das unterstützen.</dd></div></dl></section></main>
+<footer id="download"><a href="#download">Netzwerkscanner 0.4 für Mac (Apple Chip)</a><span>Windows 11: in Arbeit</span><span>Englisch und Deutsch</span><span>Kein Hintergrunddienst, Scandaten bleiben auf dem Mac</span></footer>
+</body></html>
