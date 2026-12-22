@@ -8,11 +8,11 @@ using Windows.ApplicationModel.DataTransfer;
 namespace NetworkScanner;
 
 public enum Page { All, New, Missing, PlugIn, Foreign, Category, Settings }
-public enum SettingsTab { Ports, Sites, History }
+public enum SettingsTab { Ports, Sites, History, Updates }
 
 /// Saved setting for a network behind a subnet router.
 public sealed record SiteEntry(string Target, bool Enabled);
-public sealed record AppOptions(bool PlugInFindsForeign = false, bool Listens = false, string ExtraForeignRange = "");
+public sealed record AppOptions(bool PlugInFindsForeign = false, bool Listens = false, string ExtraForeignRange = "", bool Updates = true);
 public sealed record ServiceCount(string Name, string Ports, int Count);
 
 /// Result of a range. Kept until the app quits so that you can switch back without a new scan.
@@ -53,6 +53,7 @@ public sealed class AppModel
     public string RangeText = "", ExtraPortsText = "", Query = "";
     public Page Page { get; private set; } = Page.All;
     public Category Category { get; private set; }
+    public Updater Updater { get; }
     public WatchModel PlugIn { get; }
     public WatchModel Foreign { get; }
     public WatchModel? Watch => Page == Page.PlugIn ? PlugIn : Page == Page.Foreign ? Foreign : null;
@@ -99,6 +100,7 @@ public sealed class AppModel
         // Do not write to disk after every character while a note is being typed.
         noteTimer = ui.CreateTimer(); noteTimer.Interval = TimeSpan.FromMilliseconds(400); noteTimer.IsRepeating = false; noteTimer.Tick += (_, _) => Save(History, "history.json");
         noticeTimer = ui.CreateTimer(); noticeTimer.Interval = TimeSpan.FromSeconds(8); noticeTimer.IsRepeating = false; noticeTimer.Tick += (_, _) => { Notice = null; Notify(); };
+        Updater = new(this); if (Options.Updates) _ = Updater.Check();
         _ = RefreshAdapters();
     }
 

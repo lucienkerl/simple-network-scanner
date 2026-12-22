@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-/// Installs the app to %LOCALAPPDATA%\Programs. Switches: /S = no prompts, /uninstall = remove.
+/// Installs the app to %LOCALAPPDATA%\Programs. Switches: /S = no prompts, /start = open the app afterwards, /uninstall = remove.
 /// Folder and registry key keep the name of the first version, so that updates find it.
 static class Program
 {
@@ -31,7 +31,8 @@ static class Program
         try
         {
             if (remove) return Uninstall(silent, args.Contains("/moved"));
-            if (silent) { Install(_ => { }); return 0; }
+            // After a failed update the old version is still in place and opens again.
+            if (silent) { try { Install(_ => { }); } finally { if (args.Contains("/start", StringComparer.OrdinalIgnoreCase) && File.Exists(Exe)) Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = Target }); } return 0; }
             Application.Run(new SetupForm());
             return 0;
         }

@@ -15,8 +15,8 @@ targets:
       properties:
         CFBundleDisplayName: Simple Network Scanner
         LSHasLocalizedDisplayName: true
-        CFBundleShortVersionString: "0.4"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.5.0"
+        CFBundleVersion: "5"
         CFBundleLocalizations: [en, de]
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Simple Network Scanner looks for devices on your network and shows their IP addresses.

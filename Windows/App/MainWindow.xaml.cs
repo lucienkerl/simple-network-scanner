@@ -48,12 +48,14 @@ public sealed partial class MainWindow : Window
         BuildMenu();
         PaneGrip.Dragged += d => { paneWidth = Math.Clamp(paneWidth - d, 290, 560); PaneColumn.Width = new(paneWidth); };
         AddShortcuts();
+        UpdateNotice.Closed += (_, _) => { if (!isRefreshing) Model.Updater.IsNoticeHidden = true; };
+        UpdateAction.Click += (_, _) => { if (Model.Updater.State == UpdateState.Ready) Model.Updater.Restart(); else OpenDownloads(); };
 
         Model.Changed += Refresh;
         Model.Message += (title, text) => _ = Ask(title, text, null);
         Model.ConfirmLargeScan += async text => { if (await Ask(L("Scan a large range?"), text, L("Scan"))) Model.StartScan(confirmed: true); };
         Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) _ = Model.RefreshAdapters(); };
-        Closed += (_, _) => { Model.PlugIn.Stop(); Model.Foreign.Stop(); Model.StopScan(); Model.SaveNotes(); };
+        Closed += (_, _) => { Model.PlugIn.Stop(); Model.Foreign.Stop(); Model.StopScan(); Model.SaveNotes(); Model.Updater.InstallWhenQuitting(); };
         Refresh();
     }
 
@@ -216,6 +218,13 @@ public sealed partial class MainWindow : Window
         Show(PlugIn, page == Page.PlugIn, PlugIn.Refresh); Show(Foreign, page == Page.Foreign, Foreign.Refresh); Show(Settings, page == Page.Settings, Settings.Refresh);
         Tools.Visibility = page == Page.Settings ? Visibility.Collapsed : Visibility.Visible;
 
+        var updater = Model.Updater;
+        if (updater.State is UpdateState.Ready or UpdateState.Available && !updater.IsNoticeHidden)
+        {
+            UpdateNotice.Message = updater.Status; UpdateAction.Content = updater.State == UpdateState.Ready ? L("Restart Now") : L("Open Download Page");
+            UpdateAction.IsEnabled = updater.State != UpdateState.Ready || !Model.IsScanning; UpdateNotice.IsOpen = true;
+        }
+
         var device = Shown;
         Pane.Visibility = PaneGrip.Visibility = device is null ? Visibility.Collapsed : Visibility.Visible;
         PaneColumn.Width = new(device is null ? 0 : paneWidth);
@@ -228,6 +237,8 @@ public sealed partial class MainWindow : Window
         isRefreshing = false;
     }
     string Counted() => Model.Page is Page.All or Page.New or Page.Category ? Devices.ShownCount switch { 1 => L("1 device  ·  "), var n => L($"{n} devices  ·  ") } : "";
+
+    public static void OpenDownloads() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Release.Page.AbsoluteUri) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { Current.Model.Fail(L("Windows finds no suitable program."), L("Opening Failed")); } }
 
     // MARK: Dialogs
 

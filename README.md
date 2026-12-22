@@ -1,6 +1,6 @@
 # Simple Network Scanner
 
-Lists the devices on your network with IP address, MAC address, vendor and open ports. Native app for macOS, with a Windows version in progress. English and German.
+Lists the devices on your network with IP address, MAC address, vendor and open ports. Native app for macOS, and Windows. English and German.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="website/img/en-main-dark.webp">
@@ -19,18 +19,23 @@ The devices in the screenshot are made up.
 - **Networks behind a VPN or Tailscale:** Scanned like your own. MAC addresses are available if you have SSH access to the router at the other end.
 - **Also:** filter by service or port, your own ports, a check of all 65,535 TCP ports, names and notes, CSV export, Wake-on-LAN.
 
-There is no background service. Scans run only when you start them, and the results stay on your computer.
+There is no background service. Scans run only when you start them, and the results stay on your computer. The only thing the app asks the Internet for is a new version, see [Updates](#updates).
 
 Only scan networks you are allowed to scan.
 
-## Status
+## Download
 
 | | |
 | --- | --- |
-| macOS | Version 0.4, macOS 15 or later |
-| Windows | In progress, see [Windows/README.md](Windows/README.md) |
+| macOS 15 or later | [SimpleNetworkScanner-mac.dmg](https://github.com/lucienkerl/simple-network-scanner/releases/latest/download/SimpleNetworkScanner-mac.dmg) |
+| Windows 10 and 11, Intel or AMD | [SimpleNetworkScanner-Setup-x64.exe](https://github.com/lucienkerl/simple-network-scanner/releases/latest/download/SimpleNetworkScanner-Setup-x64.exe) |
+| Windows 11, ARM | [SimpleNetworkScanner-Setup-arm64.exe](https://github.com/lucienkerl/simple-network-scanner/releases/latest/download/SimpleNetworkScanner-Setup-arm64.exe) |
 
-There are no downloads yet. Until then you can build the app yourself.
+The Windows setup is not signed, so Windows may show a warning before the first start.
+
+## Updates
+
+At launch the app asks GitHub for the latest release, downloads it and installs it when you quit. You can turn this off under Settings > Updates. Downloads are checked against the checksum GitHub publishes, on the Mac also against the developer's signature.
 
 ## Building on a Mac
 
@@ -56,6 +61,12 @@ swift test --package-path ScanKit
 | `ScanKit` | Scan core in Swift, with tests and the command line tool `scancli` |
 | `Windows` | Windows version in C# and WinUI 3 |
 | `website` | Landing page |
+
+## Releasing
+
+1. Raise the version in `project.yml` (then run `xcodegen`) and in `Windows/App/NetworkScanner.csproj`.
+2. Run `NOTARY_PROFILE=<profile> ./release-mac.sh` on a Mac and `Windows\publish.ps1` on Windows.
+3. Create a GitHub release with the tag `v<version>` and attach the DMG, the ZIP and both setups. The apps look for exactly these file names.
 
 ## License
 

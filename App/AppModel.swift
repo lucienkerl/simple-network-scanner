@@ -65,7 +65,7 @@ final class AppModel {
     var sortOrder: [KeyPathComparator<Row>] = [KeyPathComparator(\.ip)]
     var portEntries: [PortEntry] { didSet { save(portEntries, "ports.json") } }
 
-    enum SettingsTab { case ports, sites, history }
+    enum SettingsTab { case ports, sites, history, updates }
     var settingsTab = SettingsTab.ports
     /// Keyed by network, e.g. "192.168.50.0/24".
     private(set) var sites: [String: SiteEntry] = [:]

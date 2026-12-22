@@ -3,17 +3,19 @@ import ScanKit
 
 @main
 struct NetworkScannerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 
     var body: some Scene {
         Window(L("Simple Network Scanner"), id: "main") {
             ContentView()
-                .environment(model)
+                .environment(model).environment(delegate.updater)
                 .frame(minWidth: 1080, minHeight: 560)
         }
         .defaultSize(width: 1340, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) { UpdateCommand().environment(model).environment(delegate.updater) }
             CommandMenu("Scan") {
                 Button(model.isScanning ? L("Stop Scan") : L("Scan Network")) { model.toggleScan() }.keyboardShortcut("r")
                 Button(L("Restore Suggested Range")) { model.resetRange() }.disabled(!model.rangeEdited)
@@ -32,6 +34,13 @@ struct NetworkScannerApp: App {
                     .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(model.visible.isEmpty)
             }
         }
-        Settings { SettingsView().environment(model) }
+        Settings { SettingsView().environment(model).environment(delegate.updater) }
     }
+}
+
+private struct UpdateCommand: View {
+    @Environment(\.openSettings) private var openSettings
+    @Environment(AppModel.self) private var model
+    @Environment(Updater.self) private var updater
+    var body: some View { Button(L("Check for Updates…")) { model.settingsTab = .updates; openSettings(); updater.check(byUser: true) } }
 }

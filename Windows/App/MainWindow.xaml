@@ -17,10 +17,16 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid x:Name="Tools" Padding="20,12,16,12" ColumnSpacing="8">
+                <InfoBar x:Name="UpdateNotice" IsOpen="False">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="UpdateAction" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Grid x:Name="Tools" Grid.Row="1" Padding="20,12,16,12" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MaxWidth="330" />
@@ -60,7 +66,7 @@
                         <FontIcon Glyph="&#xE712;" FontSize="16" />
                     </Button>
                 </Grid>
-                <Grid x:Name="Body" Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}">
+                <Grid x:Name="Body" Grid.Row="2" Background="{ThemeResource LayerFillColorDefaultBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -75,7 +81,7 @@
                     <local:Grip x:Name="PaneGrip" Grid.Column="1" Visibility="Collapsed" />
                     <local:DevicePane x:Name="Pane" Grid.Column="2" Visibility="Collapsed" />
                 </Grid>
-                <Grid x:Name="Status" Grid.Row="2" Height="32" Padding="20,0" ColumnSpacing="16">
+                <Grid x:Name="Status" Grid.Row="3" Height="32" Padding="20,0" ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />

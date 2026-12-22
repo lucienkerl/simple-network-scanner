@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		000A447ABF0C89F918C5283C /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054C313BB73BEDE574C55E42 /* Updater.swift */; };
 		09FB6A88214E2044A8DAFE50 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F67EC4209E26767B2EDA46 /* SettingsView.swift */; };
 		36FB7A04BCCEE04F6C5BFC58 /* WatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D993125FCD13E5DF1619F7 /* WatchView.swift */; };
 		3C86E905ED396B4DF3A764DB /* SiteSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E34A40AA3669FE245343D99 /* SiteSettings.swift */; };
@@ -25,6 +26,7 @@
 
 /* Begin PBXFileReference section */
 		0059BF20D8363DAF78D62F92 /* FilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterBar.swift; sourceTree = "<group>"; };
+		054C313BB73BEDE574C55E42 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		237253121FD5560A46733E6D /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		243B6F060D199765E48AC99C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		3489B13F327706ABA94A9925 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -69,6 +71,7 @@
 				8E5C5F9AFF00954072EDDCBE /* NetworkScannerApp.swift */,
 				F5F67EC4209E26767B2EDA46 /* SettingsView.swift */,
 				6E34A40AA3669FE245343D99 /* SiteSettings.swift */,
+				054C313BB73BEDE574C55E42 /* Updater.swift */,
 				D4352479DFA0B4D50741D993 /* WatchModel.swift */,
 				B5D993125FCD13E5DF1619F7 /* WatchView.swift */,
 				E02DEA5FA85F1C1A5DB86B00 /* InfoPlist.strings */,
@@ -187,6 +190,7 @@
 				8BFADBEE8082744C62149B34 /* NetworkScannerApp.swift in Sources */,
 				09FB6A88214E2044A8DAFE50 /* SettingsView.swift in Sources */,
 				3C86E905ED396B4DF3A764DB /* SiteSettings.swift in Sources */,
+				000A447ABF0C89F918C5283C /* Updater.swift in Sources */,
 				76691E23D187AF364A4FC600 /* WatchModel.swift in Sources */,
 				36FB7A04BCCEE04F6C5BFC58 /* WatchView.swift in Sources */,
 			);

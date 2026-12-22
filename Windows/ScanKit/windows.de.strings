@@ -82,6 +82,7 @@
 "This PC" = "Dieser PC";
 "This Windows version has no packet monitor." = "Diese Windows-Version hat keinen Paketmonitor.";
 "Unexpected Error" = "Unerwarteter Fehler";
+"Version %@" = "Version %@";
 "Waiting for access" = "Warte auf die Freigabe";
 "Wake-on-LAN only works in a network this PC is directly connected to." = "Wake-on-LAN funktioniert nur in einem Netz, mit dem dieser PC direkt verbunden ist.";
 "Wake-Up Failed" = "Aufwecken fehlgeschlagen";

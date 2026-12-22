@@ -1,11 +1,14 @@
 <UserControl x:Class="NetworkScanner.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
-    <ScrollViewer>
+    <ScrollViewer HorizontalScrollMode="Disabled">
+        <!-- The grid fills the width. Without it the page shifts when its content changes. -->
+        <Grid>
         <StackPanel Padding="32,24" MaxWidth="980" Spacing="16">
             <TextBlock Text="{local:Tr Key='Settings'}" Style="{StaticResource TitleTextBlockStyle}" />
             <SelectorBar x:Name="Tabs" Margin="-12,0,0,0">
                 <SelectorBarItem Text="Ports" />
                 <SelectorBarItem Text="{local:Tr Key='Sites'}" />
                 <SelectorBarItem Text="{local:Tr Key='History'}" />
+                <SelectorBarItem Text="Updates" />
             </SelectorBar>
             <StackPanel x:Name="PortsPage" Spacing="8">
                 <TextBlock Text="{local:Tr Key='Every scan checks these ports'}" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -38,6 +41,27 @@
                     </Grid>
                 </Border>
             </StackPanel>
+            <StackPanel x:Name="UpdatesPage" Spacing="4" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <StackPanel Margin="0,0,80,0">
+                            <TextBlock Text="{local:Tr Key='Install updates automatically'}" />
+                            <TextBlock Style="{StaticResource SecondaryCaption}" Text="{local:Tr Key='The app asks GitHub for a new version at launch and installs it when you quit. No scan data is sent.'}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="AutoUpdate" OnContent="" OffContent="" MinWidth="0" Width="48" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{local:Tr Key='Install updates automatically'}" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <StackPanel Margin="0,0,200,0">
+                            <TextBlock x:Name="VersionText" />
+                            <TextBlock x:Name="UpdateText" Style="{StaticResource SecondaryCaption}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                        <Button x:Name="UpdateButton" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </StackPanel>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </UserControl>

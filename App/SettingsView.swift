@@ -9,6 +9,7 @@ struct SettingsView: View {
             Tab("Ports", systemImage: "cable.connector", value: AppModel.SettingsTab.ports) { PortSettings() }
             Tab(L("Sites"), systemImage: "building.2", value: AppModel.SettingsTab.sites) { SiteSettings() }
             Tab(L("History"), systemImage: "clock", value: AppModel.SettingsTab.history) { HistorySettings() }
+            Tab("Updates", systemImage: "arrow.down.circle", value: AppModel.SettingsTab.updates) { UpdateSettings() }
         }.frame(width: 660, height: 560)
     }
 }

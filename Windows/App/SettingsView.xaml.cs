@@ -15,13 +15,19 @@ public sealed partial class SettingsView : UserControl
         AddPort.Click += (_, _) => { var entry = new PortEntry("", ""); Model.PortEntries.Insert(0, entry); Model.SavePorts(); PortRows.Children.Insert(0, PortRow(entry)); ((PortRows.Children[0] as Border)?.Tag as TextBox)?.Focus(FocusState.Programmatic); };
         ResetPorts.Click += async (_, _) => { if (await MainWindow.Current.Ask(L("Reset the port list?"), L("Your own entries will be lost."), L("Reset"))) { Model.SetPorts(PortEntry.Defaults); arePortsBuilt = false; Refresh(); } };
         ClearHistory.Click += async (_, _) => { if (await MainWindow.Current.Ask(L("Delete the history?"), L("Your own names and notes will be lost. The next scan counts as the first one again."), L("Delete"))) Model.ClearHistory(); };
+        AutoUpdate.IsOn = Model.Options.Updates;
+        AutoUpdate.Toggled += (_, _) => { Model.SetOptions(Model.Options with { Updates = AutoUpdate.IsOn }); if (AutoUpdate.IsOn) _ = Model.Updater.Check(); };
+        VersionText.Text = L($"Version {Updater.Installed}");
+        UpdateButton.Click += (_, _) => { if (Model.Updater.State == UpdateState.Ready) Model.Updater.Restart(); else if (Model.Updater.State == UpdateState.Available) MainWindow.OpenDownloads(); else _ = Model.Updater.Check(byUser: true); };
     }
 
     public void Refresh()
     {
         var tab = Model.SettingsTab;
         if (Tabs.SelectedItem != Tabs.Items[(int)tab]) Tabs.SelectedItem = Tabs.Items[(int)tab];
-        PortsPage.Visibility = Look.When(tab == SettingsTab.Ports); SitesPage.Visibility = Look.When(tab == SettingsTab.Sites); HistoryPage.Visibility = Look.When(tab == SettingsTab.History);
+        PortsPage.Visibility = Look.When(tab == SettingsTab.Ports); SitesPage.Visibility = Look.When(tab == SettingsTab.Sites); HistoryPage.Visibility = Look.When(tab == SettingsTab.History); UpdatesPage.Visibility = Look.When(tab == SettingsTab.Updates);
+        var updates = Model.Updater; UpdateText.Text = updates.Status; UpdateButton.IsEnabled = !updates.IsBusy && !(updates.State == UpdateState.Ready && Model.IsScanning);
+        UpdateButton.Content = updates.State switch { UpdateState.Ready => L("Restart Now"), UpdateState.Available => L("Open Download Page"), _ => L("Check for Updates") };
         if (tab == SettingsTab.Ports && !arePortsBuilt) { arePortsBuilt = true; PortRows.Children.Clear(); foreach (var e in Model.PortEntries) PortRows.Children.Add(PortRow(e)); }
         if (tab == SettingsTab.Sites) BuildSites();
         int nets = Model.History.Networks.Count, devices = Model.History.Networks.Values.Sum(n => n.Devices.Count);

@@ -24,6 +24,7 @@ struct ContentView: View {
             Sidebar().navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } detail: {
             VStack(spacing: 0) {
+                UpdateNotice()
                 if let watch = model.watch { WatchView(watch: watch).id(model.sidebar) } else if model.hasScanned { if model.sidebar == .missing { MissingTable() } else { FilterBar(); Divider(); DeviceTable() } } else { StartView() }
                 StatusBar()
             }

@@ -349,3 +349,21 @@
 "“%@” is not a valid port. Examples: 8006 or 9000-9010" = "„%@“ ist kein gültiger Port. Beispiele: 8006 oder 9000-9010";
 "“%@” is not a valid range. Examples: 10.0.0.0/24 or 10.0.1.50-120" = "„%@“ ist kein gültiger Bereich. Beispiele: 10.0.0.0/24 oder 10.0.1.50-120";
 "“%@” is not a valid SSH target. Example: root@router" = "„%@“ ist kein gültiges SSH-Ziel. Beispiel: root@router";
+
+/* Updates */
+"Check for Updates" = "Nach Updates suchen";
+"Check for Updates…" = "Nach Updates suchen …";
+"Checking for updates" = "Suche nach Updates";
+"Downloading version %@" = "Version %@ wird geladen";
+"GitHub did not provide any version information. Try again later." = "GitHub hat keine Angaben zur Version geliefert. Versuche es später noch einmal.";
+"Hide" = "Ausblenden";
+"Install updates automatically" = "Updates automatisch installieren";
+"Installed Version" = "Installierte Version";
+"Not checked yet" = "Noch nicht geprüft";
+"Open Download Page" = "Download-Seite öffnen";
+"Restart Now" = "Jetzt neu starten";
+"The app asks GitHub for a new version at launch and installs it when you quit. No scan data is sent." = "Die App fragt beim Start bei GitHub nach einer neuen Version und installiert sie beim Beenden. Scan-Daten werden nicht übertragen.";
+"The downloaded update is damaged and was not installed." = "Das geladene Update ist beschädigt und wurde nicht installiert.";
+"This is the latest version." = "Das ist die neueste Version.";
+"Version %@ is available." = "Version %@ ist verfügbar.";
+"Version %@ is ready and will be installed when you quit." = "Version %@ ist bereit und wird beim Beenden installiert.";
