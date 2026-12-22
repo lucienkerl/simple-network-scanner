@@ -5,7 +5,7 @@ namespace ScanKit;
 public sealed record ScanConfiguration(IntervalSet Addresses, IReadOnlyList<NetworkAdapter> Adapters, IReadOnlyList<PortEntry> Ports)
 {
     public IntervalSet ExtraPorts { get; init; } = new();
-    /// Netze, deren Subnet-Router per SSH gefragt werden soll.
+    /// Networks whose subnet router should be queried over SSH.
     public IReadOnlyList<RemoteSite> Sites { get; init; } = [];
     internal string[] SshOptions { get; init; } = [];
     public IntervalSet AllPorts => Ports.Where(p => p.Enabled).Select(p => p.Parsed).Where(p => p is not null).Aggregate(ExtraPorts, (a, b) => a.Union(b!));
@@ -15,11 +15,11 @@ public abstract record ScanEvent
 {
     public sealed record Progress(double Value, string Text) : ScanEvent;
     public sealed record Found(Device Device) : ScanEvent;
-    /// Der Scan läuft weiter, aber ein Router ließ sich nicht fragen.
+    /// The scan continues, but a router could not be queried.
     public sealed record SiteFailed(string Text) : ScanEvent;
 }
 
-/// Führt genau einen Scan aus.
+/// Performs exactly one scan.
 public sealed class ScanEngine(ScanConfiguration config, CancellationToken cancel, Action<ScanEvent> emit)
 {
     readonly Lock gate = new();
@@ -37,8 +37,8 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             if (!devices.TryGetValue(ip, out var old))
             {
                 var a = AdapterFor(ip);
-                // Das Netz ist vorläufig, damit eigene Namen schon während des Scans erscheinen. Finish setzt den endgültigen Wert.
-                old = new Device(ip) { Adapter = a?.Name ?? "Automatisch", Network = NetworkOf(ip, a) };
+                // The network is preliminary, so that custom names appear during the scan. Finish sets the final value.
+                old = new Device(ip) { Adapter = a?.Name ?? L("Automatic"), Network = NetworkOf(ip, a) };
             }
             devices[ip] = d = old.With(change ?? (_ => { }));
         }
@@ -64,7 +64,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         var used = targets.Select(AdapterFor).Where(a => a is not null).Select(a => a!).Distinct().ToList();
         foreach (var a in config.Adapters) if (a.Address is { } own && config.Addresses.Contains(own.Raw)) Update(own, d => { if (a.Mac is { } mac) d.SetMac(mac); d.Names[NameSource.Own] = System.Net.Dns.GetHostName(); });
 
-        // 1. Bonjour und UPnP laufen parallel zum Ping.
+        // 1. Bonjour and UPnP run in parallel with ping.
         Dictionary<IPv4, BonjourInfo> bonjour = []; Dictionary<IPv4, string> upnp = [];
         void Merge<T>(Dictionary<IPv4, T> into, Dictionary<IPv4, T> from) { lock (gate) foreach (var (ip, v) in from) into.TryAdd(ip, v); }
         static Task Long(Action work) => Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -74,7 +74,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             multicast.Add(Long(() => { using var link = LocalLink.Open(a); if (link is not null) Merge(bonjour, Multicast.Bonjour(link, 4.5, cancel)); }));
             multicast.Add(Long(() => { using var link = LocalLink.Open(a); if (link is not null) Merge(upnp, Multicast.Ssdp(link, 3.5, cancel)); }));
         }
-        // Subnet-Router sehen MAC-Adressen und Bonjour, die durch das VPN nicht ankommen.
+        // Subnet routers see MAC addresses and Bonjour, which do not get through the VPN.
         List<Cidr> complete = []; List<RemoteRouter.Neighbor> neighbors = []; Dictionary<IPv4, string> routerNames = [];
         foreach (var site in config.Sites.Where(s => used.Any(a => !a.IsLocal && a.Network == s.Network)))
             multicast.Add(Long(() =>
@@ -84,7 +84,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
                     var hosts = site.Network.Hosts;
                     var ranges = config.Addresses.Ranges.Where(r => r.Low <= hosts.High && r.High >= hosts.Low).Select(r => new Interval(Math.Max(r.Low, hosts.Low), Math.Min(r.High, hosts.High))).ToList();
                     var count = ranges.Sum(r => r.Count);
-                    if (count > 1024) throw new RemoteFailure("Über den Router sind höchstens 1.024 Adressen auf einmal möglich.");
+                    if (count > 1024) throw new RemoteFailure(L("At most 1,024 addresses at a time are possible via the router."));
                     using var router = new RemoteRouter(site, ranges, config.SshOptions);
                     List<Task> inner = [];
                     if (router.Connect(cancel))
@@ -95,31 +95,31 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
                     var table = router.NeighborTable(cancel, 15 + count / 32.0);
                     Task.WaitAll([.. inner]);
                     if (cancel.IsCancellationRequested) return;
-                    if (table is null) throw new RemoteFailure("Die Verbindung zum Router ist abgebrochen.");
+                    if (table is null) throw new RemoteFailure(L("The connection to the router was lost."));
                     lock (gate) { neighbors.AddRange(table); complete.Add(site.Network); if (router.HostName is { } name) foreach (var ip in router.OwnAddresses) routerNames[ip] = name; }
                 }
                 catch (OperationCanceledException) { }
                 catch (RemoteFailure e) { emit(new ScanEvent.SiteFailed($"{site.Network}: {e.Message}")); }
             }));
 
-        Report(0, "Suche Geräte");
-        // 2. ARP findet auch Geräte, die Ping blockieren.
-        // Lokal wird danach nur gepingt, wer geantwortet hat. Jeder andere Ping würde selbst wieder einen ARP-Rundruf auslösen.
+        Report(0, L("Looking for devices"));
+        // 2. ARP also finds devices that block ping.
+        // Locally, only devices that answered are pinged afterwards. Any other ping would trigger another ARP broadcast.
         var arpFirst = local.Count is > 0 and <= 4096;
         await Task.WhenAll(arpFirst ? ResolveLocal(local) : Task.CompletedTask, Ping(arpFirst ? targets.Where(ip => !local.Contains(ip)).ToList() : targets, 1500, true));
         if (arpFirst) await Ping(local.Where(Has).ToList(), 1000, false);
         ReadRouters(); ReadArp(local);
         if (cancel.IsCancellationRequested) { await Task.WhenAll(multicast); return Finish(); }
 
-        // 3. Geroutete Netze haben kein ARP, dort helfen TCP-Versuche.
+        // 3. Routed networks have no ARP, TCP attempts help there.
         if (config.Sites.Count > 0)
         {
-            Report(0.3, "Frage Subnet-Router");
+            Report(0.3, L("Querying subnet routers"));
             await Task.WhenAll(multicast);
             foreach (var n in neighbors) if (config.Addresses.Contains(n.Ip.Raw) && (n.IsReachable || Has(n.Ip))) Update(n.Ip, d => d.SetMac(n.Mac));
             foreach (var (ip, name) in routerNames) if (config.Addresses.Contains(ip.Raw)) Update(ip, d => d.Names[NameSource.Device] = name);
         }
-        // Wo der Router geantwortet hat, ist die Geräteliste schon vollständig.
+        // Where the router answered, the device list is already complete.
         var remote = targets.Where(ip => !local.Contains(ip) && !Has(ip) && !complete.Any(c => c.Contains(ip))).ToList();
         if (remote.Count > 0 && !cancel.IsCancellationRequested) await DiscoverRemote(remote);
         await Task.WhenAll(multicast);
@@ -129,10 +129,10 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         ReadArp(local);
         if (cancel.IsCancellationRequested) return Finish();
 
-        // 4. Ports aller gefundenen Geräte.
+        // 4. Ports of all devices found.
         await ScanPorts();
         if (cancel.IsCancellationRequested) return Finish();
-        // 5. Namen und Gerätetyp.
+        // 5. Names and device type.
         await Enrich(upnp);
         ReadArp(local);
         return Finish();
@@ -145,17 +145,17 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         return Sorted();
     }
 
-    // MARK: Schritte
+    // MARK: Steps
 
     Task ResolveLocal(HashSet<IPv4> local) => Task.Run(() =>
     {
-        // Schlafende WLAN-Geräte überhören einzelne Rundrufe, der zweite Durchgang holt sie nach.
+        // Sleeping Wi-Fi devices miss individual broadcasts, the second pass catches them.
         const int rounds = 2; var done = 0;
         for (var round = 0; round < rounds && !cancel.IsCancellationRequested; round++)
         {
             var list = local.Where(ip => !Resolved(ip)).Order().Select(ip => (ip, AdapterFor(ip)!.Index)).ToList();
             SystemNetwork.ResolveAll(list, 1024, 250, cancel, (ip, mac) => Update(ip, d => { d.SetMac(mac); d.InArp = true; }),
-                _ => { if (Interlocked.Increment(ref done) is var n && n % 32 == 0) Report(0.3 * Math.Min(1, n / (double)(local.Count * rounds)), "Suche Geräte"); });
+                _ => { if (Interlocked.Increment(ref done) is var n && n % 32 == 0) Report(0.3 * Math.Min(1, n / (double)(local.Count * rounds)), L("Looking for devices")); });
         }
         bool Resolved(IPv4 ip) { lock (gate) return devices.TryGetValue(ip, out var d) && d.InArp; }
     });
@@ -168,7 +168,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             {
                 lock (gate) answered.Add(ip);
                 Update(ip, d => { d.AnsweredPing = true; d.Latency = latency; });
-            }, () => { if (Interlocked.Increment(ref sent) % 64 == 0 && report) Report(0.3 * Math.Min(1, sent / total), "Suche Geräte"); });
+            }, () => { if (Interlocked.Increment(ref sent) % 64 == 0 && report) Report(0.3 * Math.Min(1, sent / total), L("Looking for devices")); });
     }
 
     void ReadArp(HashSet<IPv4> local)
@@ -176,7 +176,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         foreach (var n in SystemNetwork.ArpTable())
         {
             if (!local.Contains(n.Ip) || AdapterFor(n.Ip)?.Index != n.Index) continue;
-            // Alte Einträge der Tabelle sind kein Lebenszeichen, sie ergänzen nur gefundene Geräte.
+            // Old table entries are not a sign of life, they only complete devices already found.
             bool isMissing; lock (gate) isMissing = devices.TryGetValue(n.Ip, out var d) ? d.Mac is null || !d.InArp : local.Count > 4096;
             if (isMissing) Update(n.Ip, d => { d.SetMac(n.Mac); d.InArp = true; });
         }
@@ -187,11 +187,11 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         int[] ports = [443, 80, 22, 502, 445, 53, 8006, 3389];
         HashSet<IPv4> refused = [], open = []; var total = targets.Count * ports.Length;
         await TcpScanner.Run(total, i => new(targets[i % targets.Count], ports[i / targets.Count], AdapterFor(targets[i % targets.Count])?.Index), 256, 1.5, cancel,
-            n => { if (n % 64 == 0) Report(0.3 + 0.2 * n / total, "Suche Geräte ohne Ping"); }, (p, r, time) =>
+            n => { if (n % 64 == 0) Report(0.3 + 0.2 * n / total, L("Looking for devices that ignore ping")); }, (p, r, time) =>
             {
                 if (r == ProbeResult.Open) { if (open.Add(p.Ip)) Update(p.Ip, d => d.Latency ??= time); } else if (r == ProbeResult.Refused) refused.Add(p.Ip);
             });
-        // Lehnt fast jede Adresse ab, antwortet ein Router stellvertretend. Das ist kein Lebenszeichen.
+        // If almost every address refuses, a router is answering on their behalf. That is not a sign of life.
         if (targets.Count < 16 || refused.Count < targets.Count * 0.6) foreach (var ip in refused.Except(open)) Update(ip);
     }
 
@@ -200,9 +200,9 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         var ips = Sorted().Select(d => d.Ip).ToList(); var ports = config.AllPorts.Values.Select(v => (int)v).ToList();
         if (ips.Count == 0 || ports.Count == 0) return;
         var isLocal = ips.All(ip => AdapterFor(ip)?.IsLocal ?? false); var total = ips.Count * ports.Count;
-        // Portweise über alle Geräte: So bekommt jedes Gerät nur wenige Anfragen gleichzeitig.
+        // Port by port across all devices, so that each device gets only a few requests at a time.
         await TcpScanner.Run(total, i => new(ips[i % ips.Count], ports[i / ips.Count], AdapterFor(ips[i % ips.Count])?.Index), isLocal ? Math.Min(160, ips.Count * 8) : 128, isLocal ? 1.2 : 2.5, cancel,
-            n => { if (n % 32 == 0) Report(0.5 + 0.25 * n / total, $"Prüfe {ports.Count} Ports auf {ips.Count} Geräten"); }, (p, r, _) =>
+            n => { if (n % 32 == 0) Report(0.5 + 0.25 * n / total, L($"Checking {ports.Count} ports on {ips.Count} devices")); }, (p, r, _) =>
             {
                 if (r != ProbeResult.Open) return;
                 var entry = config.Ports.FirstOrDefault(e => e.Enabled && e.Parsed?.Contains((uint)p.Port) == true);
@@ -220,7 +220,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             Findings f; lock (gate) f = findings.GetValueOrDefault(ip) ?? new();
             f.IsRouter = routers.Contains(ip);
 
-            // Zuständiger DNS-Server: zuerst der Router, dann Geräte im selben Netz mit offenem Port 53.
+            // Responsible DNS server: first the router, then devices in the same network with port 53 open.
             var net = adapter?.Network ?? new Cidr(ip, 24);
             IEnumerable<IPv4> first = adapter?.Router is { } router ? [router] : [];
             async Task<string?> Dns()
@@ -234,7 +234,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             }
             async Task<string?> Mdns() => device.Names.ContainsKey(NameSource.Mdns) || await Net.Query(ip, 5353, nic, DnsMessage.Query([(DnsMessage.ReverseName(ip), DnsMessage.PTR)]), 0.8) is not { } reply ? null
                 : DnsMessage.Parse(reply).Select(r => r.Ptr).FirstOrDefault(p => p is not null)?.Labels.FirstOrDefault();
-            // Verschiedene Protokolle stören sich nicht und laufen gleichzeitig.
+            // Different protocols do not interfere with each other and run at the same time.
             Task<string?> dnsTask = Dns(), mdnsTask = Mdns(); Task<byte[]?> netbiosTask = Net.Query(ip, 137, nic, NetBios.Request, 0.8), snmpTask = Net.Query(ip, 161, nic, Snmp.Request, 0.8);
             string? dnsName = await dnsTask, mdnsName = await mdnsTask;
             var netbios = await netbiosTask is { } nb ? NetBios.Parse(nb) : null;
@@ -245,7 +245,7 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
             for (var i = 0; i < ports.Count && !cancel.IsCancellationRequested; i++) ports[i] = await PortInspector.Inspect(ports[i], ip, nic, config.Ports.FirstOrDefault(e => e.Name == ports[i].Service), f);
             if (!cancel.IsCancellationRequested && f.Product is null)
                 f.Product = await Identify.Web(ip, device.With(d => { d.Ports = ports; if (dnsName is not null) d.Names[NameSource.Dns] = dnsName; if (mdnsName is not null) d.Names[NameSource.Mdns] = mdnsName; }), f);
-            if (device.Has(22) && ports.FindIndex(p => p is { Number: 9100, Service: "Drucken" }) is >= 0 and var printer) ports[printer] = ports[printer] with { Service = "Port 9100" };
+            if (device.Has(22) && ports.FindIndex(p => p is { Number: 9100, Service: "Printing" or "Drucken" }) is >= 0 and var printer) ports[printer] = ports[printer] with { Service = "Port 9100" };
             lock (gate) findings[ip] = f;
             Update(ip, d =>
             {
@@ -256,11 +256,11 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
                 if (d.Mac is null && (netbios?.Mac ?? f.Product?.Mac) is { } mac) d.SetMac(mac);
                 Classifier.Apply(f, d);
             });
-            Report(0.75 + 0.25 * Interlocked.Increment(ref done) / list.Count, "Erkenne Geräte");
+            Report(0.75 + 0.25 * Interlocked.Increment(ref done) / list.Count, L("Identifying devices"));
         });
     }
 
-    /// Letzte Möglichkeit für einen Namen: der Titel der Weboberfläche, bei Proxmox steht dort der Hostname.
+    /// Last resort for a name: the web page title. Proxmox puts the host name there.
     internal static string? WebName(Dictionary<int, WebPage> pages)
     {
         foreach (var (_, page) in pages.OrderBy(p => p.Key == 8006 ? 0 : p.Key))
@@ -272,6 +272,6 @@ public sealed class ScanEngine(ScanConfiguration config, CancellationToken cance
         return null;
     }
 
-    /// UUIDs und lange Hexfolgen sind als Name unbrauchbar.
+    /// UUIDs and long hex strings are useless as names.
     internal static bool IsOpaque(string name) => name.Length == 0 || IPv4.Parse(name) is not null || Regex.IsMatch(name, @"^[0-9a-fA-F-]{20,}$|^(ip-)?\d+-\d+-\d+-\d+$");
 }

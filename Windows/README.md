@@ -1,25 +1,29 @@
-# Netzwerkscanner für Windows
+# Network Scanner for Windows
 
-Gleicher Funktionsumfang wie die Mac-App, als WinUI-3-App für Windows 10 (ab Version 2004) und Windows 11, x64 und ARM64.
+Same features as the Mac app, built with WinUI 3 for Windows 10 (version 2004 or later) and Windows 11, x64 and ARM64. The interface is English or German, depending on the display language of Windows.
 
-| Ordner | Inhalt |
+| Folder | Content |
 | --- | --- |
-| `ScanKit` | Scan-Kern in C#. Die reine Logik läuft auch auf dem Mac, der Netzwerkzugriff nur unter Windows. |
+| `ScanKit` | Scan core in C#. The pure logic also runs on a Mac, network access only on Windows. |
 | `ScanKit.Tests` | Tests: `dotnet test ScanKit.Tests` |
-| `App` | Oberfläche. Lässt sich nur unter Windows bauen. |
-| `Setup` | Installiert für den angemeldeten Benutzer, ohne Administratorrechte |
-| `scancli` | Scan auf der Kommandozeile zum Testen |
+| `App` | Interface. Can only be built on Windows. |
+| `Setup` | Installs for the signed-in user, without administrator rights |
+| `scancli` | Command line scan for testing |
 
-## Bauen (unter Windows, .NET SDK 10)
+## Building (on Windows, .NET SDK 10)
 
 ```powershell
 .\publish.ps1
 ```
 
-Das Ergebnis liegt in `dist`: je Prozessorart ein Setup und ein ZIP zum Ausführen ohne Installation.
+The result is in `dist`: for each processor type a setup and a ZIP that runs without installation.
 
-## Unterschiede zur Mac-App
+## Texts
 
-- Fremde IP-Adressen findet Windows ohne Administratorrechte (`ResolveIpNetEntry2`).
-- Mithören ist eine eigene Option. Dafür startet die App sich selbst noch einmal mit Administratorrechten und liest `pktmon` mit. Dieser Hilfsprozess endet mit der Suche.
-- Daten liegen in `%LOCALAPPDATA%\Netzwerkscanner`.
+The English text in the source code is the key: `L("Copy")` in C#, `{local:Tr Key='Copy'}` in XAML. German translations come from the Mac app's `Localizable.strings`. `ScanKit/windows.de.strings` contains only what is missing there or reads differently on Windows. A test reports missing and unused entries.
+
+## Differences from the Mac app
+
+- Windows finds foreign IP addresses without administrator rights (`ResolveIpNetEntry2`).
+- Listening is a separate option. The app then starts itself once more with administrator rights and reads the output of `pktmon`. This helper process ends with the search.
+- Data is stored in `%LOCALAPPDATA%\Netzwerkscanner`, regardless of the language.

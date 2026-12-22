@@ -1,4 +1,4 @@
-<Window x:Class="Netzwerkscanner.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Netzwerkscanner" Title="Netzwerkscanner">
+<Window x:Class="NetworkScanner.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
@@ -7,11 +7,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TitleBar x:Name="Bar" Title="Netzwerkscanner" IsPaneToggleButtonVisible="True">
+        <TitleBar x:Name="Bar" Title="{local:Tr Key='Network Scanner'}" IsPaneToggleButtonVisible="True">
             <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/Netzwerkscanner.ico" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/NetworkScanner.ico" />
             </TitleBar.IconSource>
-            <AutoSuggestBox x:Name="Search" Width="360" PlaceholderText="Name, IP, port:502" QueryIcon="Find" AutomationProperties.Name="Geräte suchen" VerticalAlignment="Center" />
+            <AutoSuggestBox x:Name="Search" Width="360" PlaceholderText="Name, IP, port:502" QueryIcon="Find" AutomationProperties.Name="{local:Tr Key='Find devices'}" VerticalAlignment="Center" />
         </TitleBar>
         <NavigationView x:Name="Nav" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" OpenPaneLength="256" CompactModeThresholdWidth="640" ExpandedModeThresholdWidth="1040" IsTitleBarAutoPaddingEnabled="False">
             <Grid>
@@ -29,7 +29,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <DropDownButton x:Name="AdapterButton" ToolTipService.ToolTip="Netzwerkadapter auswählen, auch mehrere" AutomationProperties.Name="Netzwerkadapter">
+                    <DropDownButton x:Name="AdapterButton" ToolTipService.ToolTip="{local:Tr Key='Choose one or more network adapters'}" AutomationProperties.Name="{local:Tr Key='Network adapter'}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE839;" FontSize="16" />
                             <TextBlock x:Name="AdapterText" MaxWidth="150" TextTrimming="CharacterEllipsis" />
@@ -43,20 +43,20 @@
                         </DropDownButton.Flyout>
                     </DropDownButton>
                     <Grid Grid.Column="1">
-                        <TextBox x:Name="Range" PlaceholderText="Bereich, z. B. 10.0.0.0/24" AutomationProperties.Name="Bereich" ToolTipService.ToolTip="Zu scannender Bereich, z. B. 10.0.0.0/24 oder 10.0.0.50-120" />
-                        <Button x:Name="ResetRange" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,2,2,2" MinHeight="28" Padding="8,4" Visibility="Collapsed" ToolTipService.ToolTip="Vorschlag wiederherstellen" AutomationProperties.Name="Vorschlag wiederherstellen">
+                        <TextBox x:Name="Range" PlaceholderText="{local:Tr Key='Range, e.g. 10.0.0.0/24'}" AutomationProperties.Name="{local:Tr Key='Range'}" ToolTipService.ToolTip="{local:Tr Key='Range to scan, e.g. 10.0.0.0/24 or 10.0.0.50-120'}" />
+                        <Button x:Name="ResetRange" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,2,2,2" MinHeight="28" Padding="8,4" Visibility="Collapsed" ToolTipService.ToolTip="{local:Tr Key='Restore Suggestion'}" AutomationProperties.Name="{local:Tr Key='Restore Suggestion'}">
                             <FontIcon Glyph="&#xE7A7;" FontSize="12" />
                         </Button>
                     </Grid>
-                    <TextBlock Grid.Column="2" Text="Zusätzliche Ports" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <TextBox x:Name="Extra" Grid.Column="3" PlaceholderText="optional" AutomationProperties.Name="Zusätzliche Ports" ToolTipService.ToolTip="Nur für diesen Scan, z. B. 8090 oder 9000-9010" />
+                    <TextBlock Grid.Column="2" Text="{local:Tr Key='Additional Ports'}" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBox x:Name="Extra" Grid.Column="3" PlaceholderText="optional" AutomationProperties.Name="{local:Tr Key='Additional Ports'}" ToolTipService.ToolTip="{local:Tr Key='For this scan only, e.g. 8090 or 9000-9010'}" />
                     <Button x:Name="ScanButton" Grid.Column="4" Style="{StaticResource AccentButtonStyle}" MinWidth="104" ToolTipService.ToolTip="F5">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon x:Name="ScanIcon" Glyph="&#xE768;" FontSize="12" />
-                            <TextBlock x:Name="ScanText" Text="Scannen" />
+                            <TextBlock x:Name="ScanText" Text="{local:Tr Key='Scan'}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="MoreButton" Grid.Column="5" Style="{StaticResource IconButton}" ToolTipService.ToolTip="Weitere Aktionen" AutomationProperties.Name="Weitere Aktionen">
+                    <Button x:Name="MoreButton" Grid.Column="5" Style="{StaticResource IconButton}" ToolTipService.ToolTip="{local:Tr Key='More Actions'}" AutomationProperties.Name="{local:Tr Key='More Actions'}">
                         <FontIcon Glyph="&#xE712;" FontSize="16" />
                     </Button>
                 </Grid>
@@ -81,7 +81,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="StatusText" Style="{StaticResource SecondaryCaption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Polite" />
-                    <ProgressBar x:Name="StatusProgress" Grid.Column="1" Width="200" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="Fortschritt" />
+                    <ProgressBar x:Name="StatusProgress" Grid.Column="1" Width="200" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="{local:Tr Key='Progress'}" />
                 </Grid>
             </Grid>
         </NavigationView>

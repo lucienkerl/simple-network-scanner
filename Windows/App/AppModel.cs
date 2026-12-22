@@ -5,17 +5,17 @@ using System.Text.RegularExpressions;
 using Microsoft.UI.Dispatching;
 using Windows.ApplicationModel.DataTransfer;
 
-namespace Netzwerkscanner;
+namespace NetworkScanner;
 
 public enum Page { All, New, Missing, PlugIn, Foreign, Category, Settings }
 public enum SettingsTab { Ports, Sites, History }
 
-/// Gespeicherte Einstellung für ein Netz hinter einem Subnet-Router.
+/// Saved setting for a network behind a subnet router.
 public sealed record SiteEntry(string Target, bool Enabled);
 public sealed record AppOptions(bool PlugInFindsForeign = false, bool Listens = false, string ExtraForeignRange = "");
 public sealed record ServiceCount(string Name, string Ports, int Count);
 
-/// Ergebnis eines Bereichs. Bleibt bis zum Beenden der App erhalten, damit man ohne neuen Scan zurückwechseln kann.
+/// Result of a range. Kept until the app quits so that you can switch back without a new scan.
 public sealed class StoredScan
 {
     public required string Range; public required IntervalSet Addresses; public required HashSet<string> Adapters; public required Dictionary<IPv4, Device> Devices;
@@ -23,19 +23,19 @@ public sealed class StoredScan
     public bool IsComplete = true;
     public HashSet<IPv4> Selection = [];
     public HashSet<string> Networks => [.. Devices.Values.Select(d => d.Network)];
-    /// Gleicher Bereich im selben Netz. 192.168.1.0/24 an zwei Orten sind zwei Einträge.
+    /// Same range in the same network. 192.168.1.0/24 in two places are two entries.
     public bool Covers(IntervalSet a, HashSet<string> networks) => Addresses.Equals(a) && (networks.Count == 0 || Networks.Count == 0 || Networks.Overlaps(networks));
 }
 
-/// Zustand der App. Änderungen passieren nur auf dem UI-Thread, `Changed` fasst sie zusammen.
+/// State of the app. Changes happen only on the UI thread, `Changed` combines them.
 public sealed class AppModel
 {
     readonly DispatcherQueue ui = DispatcherQueue.GetForCurrentThread();
     bool isQueued;
     public event Action? Changed;
-    /// Titel und Text einer Meldung.
+    /// Title and text of a message.
     public event Action<string, string>? Message;
-    /// Der Benutzer muss einen großen Scan bestätigen.
+    /// The user has to confirm a large scan.
     public event Action<string>? ConfirmLargeScan;
 
     public void Notify()
@@ -45,9 +45,9 @@ public sealed class AppModel
         ui.TryEnqueue(() => { isQueued = false; Changed?.Invoke(); });
     }
     public void Post(Action work) => ui.TryEnqueue(() => work());
-    public void Fail(string text, string title = "Eingabe prüfen") => Message?.Invoke(title, text);
+    public void Fail(string text, string? title = null) => Message?.Invoke(title ?? L("Check Your Input"), text);
 
-    // Eingaben
+    // Input
     public List<NetworkAdapter> Adapters { get; private set; } = [];
     public HashSet<string> SelectedAdapters { get; private set; } = [];
     public string RangeText = "", ExtraPortsText = "", Query = "";
@@ -56,7 +56,7 @@ public sealed class AppModel
     public WatchModel PlugIn { get; }
     public WatchModel Foreign { get; }
     public WatchModel? Watch => Page == Page.PlugIn ? PlugIn : Page == Page.Foreign ? Foreign : null;
-    /// Geräte mit fremder Adresse aus dieser Sitzung. Der Einsteck-Modus meldet sie nicht als neu.
+    /// Devices with a foreign address from this session. The Newly Connected mode does not report them as new.
     public readonly HashSet<string> ForeignMacs = [];
     public readonly List<string> Filters = [];
     public bool MatchAll;
@@ -65,10 +65,10 @@ public sealed class AppModel
     public List<PortEntry> PortEntries { get; private set; }
     public SettingsTab SettingsTab = SettingsTab.Ports;
     public AppOptions Options { get; private set; }
-    /// Schlüssel ist das Netz, z. B. „192.168.50.0/24“.
+    /// The key is the network, e.g. "192.168.50.0/24".
     readonly Dictionary<string, SiteEntry> sites;
 
-    // Ergebnis
+    // Result
     public Dictionary<IPv4, Device> Devices { get; private set; } = [];
     public bool IsScanning { get; private set; }
     public bool HasScanned { get; private set; }
@@ -81,7 +81,7 @@ public sealed class AppModel
     public List<StoredScan> Scans { get; } = [];
     public StoredScan? Shown { get; private set; }
     public string ShownRange { get; private set; } = "";
-    /// Kurze Rückmeldung in der Statuszeile.
+    /// Short feedback in the status bar.
     public string? Notice { get; private set; }
 
     CancellationTokenSource? cancel;
@@ -96,7 +96,7 @@ public sealed class AppModel
         sites = Load<Dictionary<string, SiteEntry>>("sites.json") ?? [];
         Options = Load<AppOptions>("options.json") ?? new();
         PlugIn = new(WatchMode.PlugIn, this); Foreign = new(WatchMode.Foreign, this);
-        // Beim Tippen einer Notiz nicht nach jedem Zeichen auf die Platte schreiben.
+        // Do not write to disk after every character while a note is being typed.
         noteTimer = ui.CreateTimer(); noteTimer.Interval = TimeSpan.FromMilliseconds(400); noteTimer.IsRepeating = false; noteTimer.Tick += (_, _) => Save(History, "history.json");
         noticeTimer = ui.CreateTimer(); noticeTimer.Interval = TimeSpan.FromSeconds(8); noticeTimer.IsRepeating = false; noticeTimer.Tick += (_, _) => { Notice = null; Notify(); };
         _ = RefreshAdapters();
@@ -106,13 +106,13 @@ public sealed class AppModel
     {
         if (Page == page && Category == category) return;
         Page = page; Category = category;
-        // Beide Betriebsarten laufen nur, solange ihre Seite offen ist.
+        // Both modes run only while their page is open.
         if (page != Page.PlugIn) PlugIn.Stop();
         if (page != Page.Foreign) Foreign.Stop();
         Notify();
     }
 
-    // MARK: Adapter und Bereich
+    // MARK: Adapters and range
 
     public async Task RefreshAdapters()
     {
@@ -140,19 +140,19 @@ public sealed class AppModel
         if (on) SelectedAdapters.Add(a.Id); else if (SelectedAdapters.Count > 1) SelectedAdapters.Remove(a.Id);
         ApplySuggestion(); ShowStoredSuggestion(); Notify();
     }
-    public string AdapterLabel => Adapters.Where(a => SelectedAdapters.Contains(a.Id)).Select(a => a.Name).ToList() switch { [] => "Kein Netz", [var one] => one, [var first, .. var more] => $"{first} + {more.Count}" };
+    public string AdapterLabel => Adapters.Where(a => SelectedAdapters.Contains(a.Id)).Select(a => a.Name).ToList() switch { [] => L("No Network"), [var one] => one, [var first, .. var more] => $"{first} + {more.Count}" };
 
-    // MARK: Standorte
+    // MARK: Sites
 
     public List<NetworkAdapter> SiteAdapters => [.. Adapters.Where(a => !a.IsLocal).DistinctBy(a => a.Network).OrderBy(a => a.Note, Natural)];
-    /// Ohne eigene Eingabe wird der Name des Routers im Tailnet vorgeschlagen, eingeschaltet ist der Standort damit nicht.
+    /// Without an entry, the router's name in the tailnet is suggested. That does not enable the site.
     public SiteEntry Site(NetworkAdapter a) => sites.GetValueOrDefault(a.Network.ToString()) ?? new(a.RouterName ?? "", false);
     public void SetSite(NetworkAdapter a, SiteEntry entry) { sites[a.Network.ToString()] = entry; Save(sites, "sites.json"); }
     public bool HasSite(Device d) => SiteAdapters.Any(a => a.Network.Contains(d.Ip) && Site(a).Enabled);
 
-    // MARK: Frühere Ergebnisse
+    // MARK: Earlier results
 
-    /// Zeigt ein früheres Ergebnis, ohne neu zu scannen.
+    /// Shows an earlier result without scanning again.
     public void Show(StoredScan scan)
     {
         if (IsScanning || scan == Shown) return;
@@ -188,8 +188,8 @@ public sealed class AppModel
         IntervalSet addresses, extra;
         try { addresses = InputParser.Addresses(RangeText); extra = InputParser.Ports(ExtraPortsText); }
         catch (InputError e) { Fail(e.Message); return; }
-        if (!confirmed && (addresses.Count > 4096 || extra.Count > 2000)) { ConfirmLargeScan?.Invoke($"{addresses.Count:N0} Adressen und {extra.Count:N0} zusätzliche Ports können mehrere Minuten dauern."); return; }
-        // Ausgewählte Adapter haben Vorrang, die übrigen helfen bei von Hand eingetragenen Bereichen.
+        if (!confirmed && (addresses.Count > 4096 || extra.Count > 2000)) { ConfirmLargeScan?.Invoke(L($"{addresses.Count:N0} addresses and {extra.Count:N0} additional ports can take several minutes.")); return; }
+        // Selected adapters take precedence, the others help with ranges entered by hand.
         var config = new ScanConfiguration(addresses, [.. Adapters.OrderBy(a => SelectedAdapters.Contains(a.Id) ? 0 : 1)], [.. PortEntries.Select(p => p.Copy())])
             { ExtraPorts = extra, Sites = [.. SiteAdapters.Where(a => Site(a).Enabled).Select(a => new RemoteSite(a.Network, Site(a).Target))] };
 
@@ -198,10 +198,10 @@ public sealed class AppModel
         KeepSelection();
         var kept = Selection; var started = DateTime.Now; var adapters = SelectedAdapters.ToHashSet();
         using var stop = cancel = new CancellationTokenSource();
-        Shown = null; ShownRange = RangeText.Trim(); IsScanning = true; HasScanned = true; Progress = 0; Phase = "Suche Geräte"; Devices = []; Selection = []; ScannedPorts = config.AllPorts;
+        Shown = null; ShownRange = RangeText.Trim(); IsScanning = true; HasScanned = true; Progress = 0; Phase = L("Looking for devices"); Devices = []; Selection = []; ScannedPorts = config.AllPorts;
         Notify();
 
-        // Ereignisse sammeln, damit die Oberfläche nur wenige Male pro Sekunde neu zeichnet.
+        // Collect events so that the interface redraws only a few times per second.
         var gate = new Lock(); var batch = new Batch(); List<string> failures = [];
         void Take()
         {
@@ -220,13 +220,13 @@ public sealed class AppModel
                 lock (gate) switch (e) { case ScanEvent.Found f: batch.Devices[f.Device.Ip] = f.Device; break; case ScanEvent.Progress p: batch.Progress = p; break; case ScanEvent.SiteFailed s: batch.Failures.Add(s.Text); break; }
             }).Run());
         }
-        catch (Exception e) { App.Log(e); Fail(e.Message, "Scan fehlgeschlagen"); stop.Cancel(); result = [.. Devices.Values]; }
+        catch (Exception e) { App.Log(e); Fail(e.Message, L("Scan Failed")); stop.Cancel(); result = [.. Devices.Values]; }
         timer.Stop(); Take();
         Finish(result, config, failures, stop.IsCancellationRequested, started, kept, adapters);
         cancel = null;
     }
 
-    public void StopScan() { cancel?.Cancel(); Phase = "Wird gestoppt"; Notify(); }
+    public void StopScan() { cancel?.Cancel(); Phase = L("Stopping"); Notify(); }
 
     void Finish(List<Device> result, ScanConfiguration config, List<string> failures, bool cancelled, DateTime started, HashSet<IPv4> kept, HashSet<string> adapters)
     {
@@ -243,10 +243,10 @@ public sealed class AppModel
         if (Selection.Count == 0) Selection = [.. kept.Where(Devices.ContainsKey)];
         Baseline = result.Select(d => History.Baseline(d.Network)).Max();
         Save(History, "history.json");
-        var count = config.Addresses.Count == 1 ? "1 Adresse" : $"{config.Addresses.Count:N0} Adressen";
-        Summary = cancelled ? $"Scan um {started:t} gestoppt" : $"{count} um {started:t} in {Math.Round((DateTime.Now - started).TotalSeconds)} Sekunden gescannt";
-        if (failures.Count > 0) Summary += ". Router nicht gefragt, " + string.Join(' ', failures);
-        // Ein abgebrochener Scan überschreibt kein vollständiges Ergebnis.
+        var count = config.Addresses.Count == 1 ? L("1 address") : L($"{config.Addresses.Count:N0} addresses");
+        Summary = cancelled ? L($"Scan stopped at {started:t}") : L($"{count} scanned at {started:t} in {Math.Round((DateTime.Now - started).TotalSeconds)} seconds");
+        if (failures.Count > 0) Summary += L(". Router not queried, ") + string.Join(' ', failures);
+        // A cancelled scan does not overwrite a complete result.
         if (index < 0 || !cancelled)
         {
             var scan = new StoredScan { Range = ShownRange, Addresses = config.Addresses, Adapters = adapters, Devices = Devices, Ports = config.AllPorts, Summary = Summary, Baseline = Baseline, Date = started, IsComplete = !cancelled, Selection = Selection };
@@ -256,7 +256,7 @@ public sealed class AppModel
         Notify();
     }
 
-    /// Übernimmt ein einzeln untersuchtes Gerät in den Verlauf und in passende Ergebnisse.
+    /// Adds an individually examined device to the history and to matching results.
     public Device Absorb(Device found, IntervalSet addresses)
     {
         History.Record([found], addresses, false);
@@ -264,7 +264,7 @@ public sealed class AppModel
         Save(History, "history.json");
         foreach (var scan in Scans.Where(s => s.Addresses.Contains(d.Ip.Raw) && s.Networks.Contains(d.Network)))
         {
-            // Ein Gerät mit neuer Adresse soll nicht doppelt in der Liste stehen.
+            // A device with a new address should not appear twice in the list.
             foreach (var ip in scan.Devices.Where(p => p.Value.Key == d.Key && p.Key != d.Ip).Select(p => p.Key).ToList()) scan.Devices.Remove(ip);
             scan.Devices[d.Ip] = d;
         }
@@ -272,7 +272,7 @@ public sealed class AppModel
         return d;
     }
 
-    // MARK: Anzeige
+    // MARK: Display
 
     public static readonly StringComparer Natural = StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.NumericOrdering | CompareOptions.IgnoreCase);
 
@@ -280,7 +280,7 @@ public sealed class AppModel
     bool Matches(Page page, Category c, Device d) => page switch { Page.All => true, Page.New => History.IsNew(d), Page.Category => d.Categories.Contains(c), _ => false };
     public int Count(Page page, Category c = default) => page == Page.Missing ? Missing.Count : Devices.Values.Count(d => Matches(page, c, d));
 
-    /// „port:502“ im Suchfeld wird als Portfilter gelesen.
+    /// "port:502" in the search field is read as a port filter.
     (string Text, string? Port) ParsedQuery
     {
         get
@@ -293,7 +293,7 @@ public sealed class AppModel
 
     public sealed record Item(Device Device, string Name, bool IsNew, string Services, string? Note)
     {
-        public string Vendor => Device.Vendor ?? (Device.IsRandomMac ? "Private Adresse" : "");
+        public string Vendor => Device.Vendor ?? (Device.IsRandomMac ? L("Private address") : "");
     }
 
     public List<Item> Visible()
@@ -322,7 +322,7 @@ public sealed class AppModel
 
     public void ToggleFilter(string f) { if (!Filters.Remove(f)) Filters.Add(f); Notify(); }
     public void ClearFilters() { Filters.Clear(); Notify(); }
-    /// Gefilterte Ports, die beim letzten Scan gar nicht geprüft wurden.
+    /// Filtered ports that the last scan did not check at all.
     public List<string> UnscannedPorts => [.. ActiveFilters.Where(f => ushort.TryParse(f, out var n) && n > 0 && !ScannedPorts.Contains(n))];
     public void ScanMissingPorts()
     {
@@ -331,13 +331,13 @@ public sealed class AppModel
         StartScan();
     }
 
-    // MARK: Aktionen
+    // MARK: Actions
 
     public void Copy(string text, string? notice = null)
     {
         var data = new DataPackage(); data.SetText(text);
-        try { Clipboard.SetContent(data); Clipboard.Flush(); Show(notice ?? $"{(text.Contains('\n') ? $"{text.Split('\n').Length} Einträge" : text)} kopiert"); }
-        catch (System.Runtime.InteropServices.COMException) { Fail("Eine andere App benutzt gerade die Zwischenablage. Versuche es noch einmal.", "Kopieren fehlgeschlagen"); }
+        try { Clipboard.SetContent(data); Clipboard.Flush(); Show(notice ?? L($"{(text.Contains('\n') ? L($"{text.Split('\n').Length} entries") : text)} copied")); }
+        catch (System.Runtime.InteropServices.COMException) { Fail(L("Another app is using the clipboard. Try again."), L("Copying Failed")); }
     }
 
     public void Open(Device d, OpenPort? port = null)
@@ -356,7 +356,7 @@ public sealed class AppModel
         };
         if (info is null) return;
         try { Process.Start(info)?.Dispose(); }
-        catch (System.ComponentModel.Win32Exception) { Fail(p.OpenWith == OpenWith.Vnc ? $"Windows kennt kein Programm für VNC. Installiere einen VNC-Viewer oder verbinde dich dort mit {d.Ip}." : "Windows findet kein passendes Programm.", "Öffnen fehlgeschlagen"); }
+        catch (System.ComponentModel.Win32Exception) { Fail(p.OpenWith == OpenWith.Vnc ? L($"Windows has no program for VNC. Install a VNC viewer or connect to {d.Ip} there.") : L("Windows finds no suitable program."), L("Opening Failed")); }
     }
 
     public void Rename(Device d, string name) { History.Rename(d, name); Save(History, "history.json"); Notify(); }
@@ -368,7 +368,7 @@ public sealed class AppModel
     public void SetOptions(AppOptions o) { if (o != Options) { Options = o; Save(o, "options.json"); } }
     public void Show(string notice) { Notice = notice; noticeTimer.Stop(); noticeTimer.Start(); Notify(); }
 
-    // MARK: Fehlende Geräte und Wake-on-LAN
+    // MARK: Missing devices and Wake-on-LAN
 
     public List<ScanHistory.Missing> Missing => IsScanning || Shown is not { IsComplete: true } s ? [] : History.MissingFrom([.. Devices.Values], s.Addresses);
     public void Forget(IEnumerable<ScanHistory.Missing> items) { foreach (var m in items) History.Forget(m); Save(History, "history.json"); Notify(); }
@@ -377,16 +377,16 @@ public sealed class AppModel
     public async void Wake(IEnumerable<(string Name, string? Mac, IPv4 Ip)> targets)
     {
         var adapters = Adapters; var valid = targets.Where(t => CanWake(t.Mac, t.Ip)).ToList();
-        if (valid.Count == 0) { Fail(WakeFailure.NotLocal, "Aufwecken nicht möglich"); return; }
+        if (valid.Count == 0) { Fail(WakeFailure.NotLocal, L("Cannot Wake Up")); return; }
         try
         {
             await Task.Run(() => { foreach (var t in valid) WakeOnLan.Wake(t.Mac!, t.Ip, adapters); });
-            Show((valid.Count == 1 ? $"Weckpaket an {valid[0].Name} gesendet." : $"Weckpakete an {valid.Count} Geräte gesendet.") + " Der Start kann eine Minute dauern.");
+            Show(valid.Count == 1 ? L($"Wake-up packet sent to {valid[0].Name}. Starting up can take a minute.") : L($"Wake-up packets sent to {valid.Count} devices. Starting up can take a minute."));
         }
-        catch (WakeFailure e) { Fail(e.Message, "Aufwecken fehlgeschlagen"); }
+        catch (WakeFailure e) { Fail(e.Message, L("Wake-Up Failed")); }
     }
 
-    // MARK: Alle Ports prüfen
+    // MARK: Check all ports
 
     static string SweepKey(Device d) => d.Network + "|" + d.Ip;
     public double? SweepProgress(Device d) => sweeps.TryGetValue(SweepKey(d), out var s) ? s.Progress : null;
@@ -400,35 +400,36 @@ public sealed class AppModel
         sweeps[key] = (stop, 0); Notify();
         List<OpenPort>? ports = null; var sweep = new PortSweep(d, Adapters, [.. PortEntries.Select(p => p.Copy())]);
         try { ports = await Task.Run(() => sweep.Run(stop.Token, v => Post(() => { if (sweeps.ContainsKey(key)) { sweeps[key] = (stop, v); Notify(); } }))); }
-        catch (Exception e) { App.Log(e); Fail(e.Message, "Portprüfung fehlgeschlagen"); }
+        catch (Exception e) { App.Log(e); Fail(e.Message, L("Port Check Failed")); }
         sweeps.Remove(key); Notify();
         if (ports is null) return;
         Device Apply(Device x) => SweepKey(x) != key ? x : x.With(y => { y.Ports = ports; y.FullPortScan = DateTime.Now; });
         foreach (var list in Scans.Select(s => s.Devices).Append(Devices).Distinct()) if (list.TryGetValue(d.Ip, out var x)) list[d.Ip] = Apply(x);
         foreach (var w in new[] { PlugIn, Foreign }) if (w.DeviceFor(d.Mac) is { } x) w.Update(Apply(x));
         var added = ports.Count(p => !before.Contains(p.Number));
-        Show($"{Name(d)}: {(added == 0 ? "keine weiteren offenen Ports" : added == 1 ? "1 weiterer offener Port" : $"{added} weitere offene Ports")}");
+        Show($"{Name(d)}: {(added == 0 ? L("no other open ports") : added == 1 ? L("1 more open port") : L($"{added} more open ports"))}");
     }
 
     // MARK: Export
 
-    public string ExportName => $"Netzwerkscan {ShownRange.Replace('/', '-')} {DateTime.Now:yyyy-MM-dd}";
+    public string ExportName => Path.GetFileNameWithoutExtension(L($"Network Scan {ShownRange.Replace('/', '-')} {DateTime.Now:yyyy-MM-dd}.csv"));
     public void Export(string path, List<Item> items)
     {
         static string Date(DateTime? d) => d?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "";
-        List<string[]> rows = [["IP-Adresse", "Name", "Geräteart", "Modell", "Firmware", "Hersteller", "MAC-Adresse", "Offene Ports", "Neu", "Notiz", "Zuerst gesehen", "Zuletzt gesehen"]];
+        List<string[]> rows = [[L("IP Address"), "Name", L("Device Type"), L("Model"), "Firmware", L("Vendor"), L("MAC Address"), L("Open Ports"), L("New"), L("Note"), L("First Seen"), L("Last Seen")]];
         rows.AddRange(items.Select(i =>
         {
             var d = i.Device; var known = History.Known(d);
-            return new[] { d.Ip.ToString(), i.Name, d.Kind, d.Model ?? "", d.Firmware ?? "", d.Vendor ?? "", d.Mac ?? "", string.Join(", ", d.Ports.Select(p => p.Service.StartsWith("Port ") ? $"{p.Number}" : $"{p.Number} {p.Service}")), i.IsNew ? "ja" : "nein", i.Note ?? "", Date(known?.FirstSeen), Date(known?.LastSeen) };
+            return new[] { d.Ip.ToString(), i.Name, d.Kind, d.Model ?? "", d.Firmware ?? "", d.Vendor ?? "", d.Mac ?? "", string.Join(", ", d.Ports.Select(p => p.Service.StartsWith("Port ") ? $"{p.Number}" : $"{p.Number} {p.Service}")), i.IsNew ? L("yes") : L("no"), i.Note ?? "", Date(known?.FirstSeen), Date(known?.LastSeen) };
         }));
-        // Excel erwartet dort ein Semikolon, wo das Komma Dezimalzeichen ist.
-        try { File.WriteAllBytes(path, Csv.Make(rows, CultureInfo.CurrentCulture.TextInfo.ListSeparator is [var c] ? c : ';')); Show($"{items.Count} Geräte nach {Path.GetFileName(path)} exportiert"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(e.Message, "Export fehlgeschlagen"); }
+        // Excel expects a semicolon where the comma is the decimal separator.
+        try { File.WriteAllBytes(path, Csv.Make(rows, CultureInfo.CurrentCulture.TextInfo.ListSeparator is [var c] ? c : ';')); Show(L($"{items.Count} devices exported to {Path.GetFileName(path)}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(e.Message, L("Export Failed")); }
     }
 
-    // MARK: Speichern
+    // MARK: Saving
 
+    /// The folder keeps its German name in every language, so that the history is found again.
     public static string Folder { get { var f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Netzwerkscanner"); Directory.CreateDirectory(f); return f; } }
 
     static T? Load<T>(string name) where T : class
@@ -438,8 +439,8 @@ public sealed class AppModel
         try { return JsonSerializer.Deserialize<T>(File.ReadAllBytes(path)); }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            // Eine unlesbare Datei beiseitelegen, statt sie beim nächsten Speichern zu überschreiben.
-            App.Log(e); try { File.Copy(path, path + ".defekt", true); } catch (IOException) { }
+            // Set an unreadable file aside instead of overwriting it on the next save.
+            App.Log(e); try { File.Copy(path, path + ".broken", true); } catch (IOException) { }
             return null;
         }
     }
@@ -448,10 +449,10 @@ public sealed class AppModel
     {
         try
         {
-            // Erst vollständig schreiben, dann austauschen. So bleibt bei einem Absturz die alte Datei erhalten.
-            var path = Path.Combine(Folder, name); var temp = path + ".neu";
+            // Write completely first, then replace. The old file survives a crash that way.
+            var path = Path.Combine(Folder, name); var temp = path + ".new";
             File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(value)); File.Move(temp, path, true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(e.Message, "Speichern fehlgeschlagen"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Fail(e.Message, L("Saving Failed")); }
     }
 }

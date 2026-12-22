@@ -8,7 +8,7 @@ public enum OpenWith { None, Http, Https, Ssh, Smb, Rdp, Vnc }
 public static class OpenWithInfo
 {
     public static bool IsWeb(this OpenWith o) => o is OpenWith.Http or OpenWith.Https;
-    public static string Label(this OpenWith o) => o switch { OpenWith.None => "Nichts", OpenWith.Rdp => "Remotedesktop", _ => o.ToString().ToUpperInvariant() };
+    public static string Label(this OpenWith o) => o switch { OpenWith.None => L("Nothing"), OpenWith.Rdp => L("Remote Desktop"), _ => o.ToString().ToUpperInvariant() };
 }
 
 public sealed class PortEntry(string name, string ports, OpenWith openWith = OpenWith.None, string? signature = null, bool enabled = true)
@@ -16,7 +16,7 @@ public sealed class PortEntry(string name, string ports, OpenWith openWith = Ope
     public string Name { get; set; } = name;
     public string Ports { get; set; } = ports;
     public OpenWith OpenWith { get; set; } = openWith;
-    /// Text, den eine echte Weboberfläche dieses Produkts enthält. Sonst wäre der Port allein nur ein Hinweis.
+    /// Text that a real web interface of this product contains. Otherwise the port alone would be just a hint.
     public string? Signature { get; set; } = signature;
     public bool Enabled { get; set; } = enabled;
     [JsonIgnore] public IntervalSet? Parsed { get { try { return InputParser.Ports(Ports); } catch (InputError) { return null; } } }
@@ -28,7 +28,7 @@ public sealed class PortEntry(string name, string ports, OpenWith openWith = Ope
         new("Proxmox VE", "8006", OpenWith.Https, "proxmox"), new("Proxmox Backup Server", "8007", OpenWith.Https, "proxmox"),
         new("Synology DSM", "5000, 5001", OpenWith.Https, "synology|diskstation|syno"), new("Home Assistant", "8123", OpenWith.Http, "home assistant"),
         new("HTTP", "80, 8080", OpenWith.Http), new("HTTPS", "443, 8443", OpenWith.Https), new("SSH", "22", OpenWith.Ssh), new("SMB", "445", OpenWith.Smb),
-        new("DNS", "53"), new("RTSP", "554"), new("Drucken", "631, 9100"), new("MQTT", "1883, 8883"), new("Remotedesktop", "3389", OpenWith.Rdp), new("Bildschirmfreigabe", "5900", OpenWith.Vnc)
+        new("DNS", "53"), new("RTSP", "554"), new(L("Printing"), "631, 9100"), new("MQTT", "1883, 8883"), new(L("Remote Desktop"), "3389", OpenWith.Rdp), new(L("Screen Sharing"), "5900", OpenWith.Vnc)
     ];
 }
 
@@ -39,12 +39,12 @@ public static class CategoryInfo
 {
     public static string Label(this Category c) => c switch
     {
-        Category.Esp => "ESP", Category.Modbus => "Modbus TCP", Category.Computer => "Computer", Category.Phone => "Mobilgeräte",
-        Category.Camera => "Kameras", Category.Printer => "Drucker", Category.Network => "Netzwerk", _ => "Sonstige"
+        Category.Esp => "ESP", Category.Modbus => "Modbus TCP", Category.Computer => L("Computers"), Category.Phone => L("Mobile Devices"),
+        Category.Camera => L("Cameras"), Category.Printer => L("Printers"), Category.Network => L("Networking"), _ => L("Other")
     };
 }
 
-/// Reihenfolge = Rang. Ein selbst vergebener Name im Gerät gilt am meisten.
+/// Order = rank. A name given in the device itself counts most.
 [JsonConverter(typeof(JsonStringEnumConverter<NameSource>))]
 public enum NameSource { Own, Device, Mdns, Dns, Snmp, Upnp, NetBios, Modbus, Web }
 public static class NameSourceInfo
@@ -52,14 +52,14 @@ public static class NameSourceInfo
     public static string Label(this NameSource s) => s switch
     {
         NameSource.Own => "Windows", NameSource.Mdns => "Bonjour", NameSource.Dns => "Router (DNS)", NameSource.Upnp => "UPnP", NameSource.NetBios => "NetBIOS",
-        NameSource.Modbus => "Modbus", NameSource.Web => "Weboberfläche", NameSource.Device => "Gerät selbst", _ => "SNMP"
+        NameSource.Modbus => "Modbus", NameSource.Web => L("Web interface"), NameSource.Device => L("Device itself"), _ => "SNMP"
     };
 }
 
-/// Nach dem Veröffentlichen unveränderlich: Änderungen laufen immer über `With`.
+/// Immutable once published: changes always go through `With`.
 public sealed class Device(IPv4 ip)
 {
-    public const string UnknownKind = "Unbekanntes Gerät";
+    public static string UnknownKind => L("Unknown device");
     public IPv4 Ip { get; private set; } = ip;
     public string? Mac;
     public string? Vendor;
@@ -70,13 +70,13 @@ public sealed class Device(IPv4 ip)
     public List<Category> Categories = [Category.Other];
     public string Kind = UnknownKind;
     public string? Model, Firmware;
-    /// Zeitpunkt, zu dem alle Ports geprüft wurden.
+    /// Time at which all ports were checked.
     public DateTime? FullPortScan;
-    /// Sekunden
+    /// Seconds
     public double? Latency;
     public bool AnsweredPing, InArp;
     public string Adapter = "";
-    /// Kennung des Netzes für den Verlauf, z. B. MAC des Routers.
+    /// Identifier of the network for the history, e.g. MAC of the router.
     public string Network = "";
 
     public Device With(Action<Device> change)
@@ -89,20 +89,20 @@ public sealed class Device(IPv4 ip)
 
     public void SetMac(string mac) { Mac = mac; Vendor = Vendors.IsRandom(mac) ? null : Vendors.Name(mac); }
     public bool IsRandomMac => Mac is not null && Vendors.IsRandom(Mac);
-    public string Name => Names.Count > 0 ? Names.First().Value : Vendor is { } v ? $"{v}-Gerät" : UnknownKind;
+    public string Name => Names.Count > 0 ? Names.First().Value : Vendor is { } v ? L($"{v} device") : UnknownKind;
     public bool IsRouted => Network.StartsWith("vpn ");
-    /// Schlüssel für den Verlauf: MAC, sonst IP. Hinter einem Router ist die MAC nur manchmal zu erfahren, dort zählt immer die IP.
+    /// Key for the history: MAC, otherwise IP. Behind a router the MAC is only sometimes available, so the IP always counts there.
     public string Key => IsRouted ? Ip.ToString() : Mac ?? Ip.ToString();
     public bool Has(int port) => Ports.Any(p => p.Number == port);
 
-    /// Übernimmt Ports einer vollständigen Prüfung, die ein normaler Scan gar nicht abfragt.
+    /// Takes over ports from a full check that a normal scan does not query at all.
     public Device KeepingPorts(Device old, IntervalSet scanned) => old.Key != Key || old.FullPortScan is null ? this : With(x =>
     {
         x.FullPortScan = old.FullPortScan;
         x.Ports = [.. Ports.Concat(old.Ports.Where(p => !scanned.Contains(p.Number) && !Has(p.Number))).OrderBy(p => p.Number)];
     });
 
-    /// Trifft auf Dienstnamen („Modbus“) oder Portnummern („502“) zu.
+    /// Matches service names ("Modbus") or port numbers ("502").
     public bool Speaks(string filter) => ushort.TryParse(filter, out var n) ? Has(n) : Ports.Any(p => p.Service == filter);
     public OpenPort? PrimaryPort => Ports.FirstOrDefault(p => p.OpenWith.IsWeb()) ?? Ports.FirstOrDefault(p => p.OpenWith != OpenWith.None);
 }
@@ -117,7 +117,7 @@ public static class Vendors
         return result;
     });
     public static byte First(string mac) => byte.TryParse(mac.AsSpan(0, Math.Min(2, mac.Length)), System.Globalization.NumberStyles.HexNumber, null, out var b) ? b : (byte)0;
-    /// Zufällige, vom Gerät selbst vergebene MAC (z. B. „Private WLAN-Adresse“).
+    /// Random MAC assigned by the device itself (e.g. "Private Wi-Fi Address").
     public static bool IsRandom(string mac) => (First(mac) & 2) != 0;
     public static bool IsGroup(string mac) => (First(mac) & 1) != 0;
     public static string? Name(string mac)

@@ -15,7 +15,7 @@ sealed class BonjourInfo
     public Dictionary<string, Dictionary<string, string>> Txt = [];
 }
 
-/// Weg für Multicast-Pakete: direkt über einen Adapter oder durch SSH über den Router.
+/// Path for multicast packets: directly through an adapter or through SSH via the router.
 interface IMulticastLink
 {
     void Send(byte[] bytes, IPv4 group, int port);
@@ -77,7 +77,7 @@ static class Multicast
             if (step == 0 || step == 1 && t > 0.8 || step == 2 && t > 2) { Ask(browse); step++; }
             else if (step == 3 && t > 2.6 || step == 4 && t > 3.4)
             {
-                // Fehlende Details gezielt nachfragen.
+                // Ask specifically for missing details.
                 Ask(instances.Keys.Where(k => !targets.ContainsKey(k)).SelectMany(k => new[] { (k, DnsMessage.SRV), (k, DnsMessage.TXT) }));
                 Ask(targets.Values.Distinct().Where(h => !hosts.ContainsKey(h)).Select(h => (h, DnsMessage.A)));
                 step++;
@@ -96,7 +96,7 @@ static class Multicast
         foreach (var (instance, from) in instances)
         {
             if (instance.Service is not { } service) continue;
-            // Repeater antworten stellvertretend, deshalb zählt der A-Eintrag mehr als der Absender.
+            // Repeaters answer on behalf of others, so the A record counts more than the sender.
             var addresses = targets.TryGetValue(instance, out var h) && hosts.TryGetValue(h, out var known) ? known : [from];
             foreach (var ip in addresses) { Info(ip).Services.Add(service); if (texts.TryGetValue(instance, out var text)) Info(ip).Txt[service] = text; }
         }
@@ -104,7 +104,7 @@ static class Multicast
         return result;
     }
 
-    /// Liefert die Beschreibungs-URL je Gerät. Fremde Adressen in LOCATION werden verworfen.
+    /// Returns the description URL per device. Foreign addresses in LOCATION are discarded.
     public static Dictionary<IPv4, string> Ssdp(IMulticastLink link, double seconds, CancellationToken cancel)
     {
         Dictionary<IPv4, string> result = []; var clock = Stopwatch.StartNew(); var sent = 0;
@@ -133,7 +133,7 @@ static class NetBios
         int count = d[56], end = 57 + count * 18;
         if (d.Length < end) return null;
         for (var i = 57; i < end; i += 18)
-            if (d[i + 15] == 0 && (d[i + 16] & 0x80) == 0) // eindeutiger Name, Workstation-Dienst
+            if (d[i + 15] == 0 && (d[i + 16] & 0x80) == 0) // unique name, workstation service
                 return Text.Clean(Text.Utf8(d.AsSpan(i, 15))) is { } name ? (name, end + 6 <= d.Length && d.AsSpan(end, 6).ContainsAnyExcept((byte)0) ? Vendors.Format(d.AsSpan(end, 6)) : null) : null;
         return null;
     }
@@ -143,7 +143,7 @@ static class Modbus
 {
     public sealed record Identity(string? Vendor = null, string? Product = null, string? Revision = null);
 
-    /// Nur lesend: „Read Device Identification“ (Funktion 43/14). Eine Ablehnung bestätigt Modbus trotzdem.
+    /// Read-only: "Read Device Identification" (function 43/14). A rejection still confirms Modbus.
     public static Identity? Parse(byte[] d)
     {
         if (d.Length < 9 || d[2] != 0 || d[3] != 0) return null;
@@ -181,7 +181,7 @@ static class Modbus
         return answered ? new() : null;
     }
 
-    /// Wechselrichter und Zähler nach SunSpec nennen Hersteller und Modell ab Register 40000. Nur lesend (Funktion 3).
+    /// SunSpec inverters and meters state vendor and model from register 40000. Read-only (function 3).
     public static Identity? SunSpec(byte[] d)
     {
         if (d.Length < 9 + 104 || d[7] != 3 || !d.AsSpan(9, 4).SequenceEqual("SunS"u8)) return null;
@@ -200,7 +200,7 @@ static class WebProbe
     public static async Task<WebPage?> Fetch(string url, double timeout = 3.5)
     {
         string? certificate = null;
-        // Geräte im lokalen Netz haben fast immer selbst signierte Zertifikate. Es werden nur öffentliche Startseiten gelesen, keine Zugangsdaten gesendet.
+        // Devices on the local network almost always have self-signed certificates. Only public start pages are read, no credentials are sent.
         using var handler = new SocketsHttpHandler
         {
             UseProxy = false, UseCookies = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(timeout), AutomaticDecompression = DecompressionMethods.All,
@@ -217,10 +217,10 @@ static class WebProbe
             for (var hop = 0; ; hop++)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                request.Headers.TryAddWithoutValidation("User-Agent", "Netzwerkscanner");
+                request.Headers.TryAddWithoutValidation("User-Agent", "NetworkScanner");
                 request.Headers.TryAddWithoutValidation("Accept", "*/*");
                 using var r = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
-                // Weiterleitungen nur auf demselben Gerät folgen.
+                // Follow redirects only on the same device.
                 if ((int)r.StatusCode is >= 300 and < 400 && hop < 5 && r.Headers.Location is { } next)
                 {
                     var target = new Uri(uri, next);

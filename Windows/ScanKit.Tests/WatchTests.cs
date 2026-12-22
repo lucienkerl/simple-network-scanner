@@ -17,14 +17,14 @@ public class WatchTests
     [Fact] public void ReturningDevices()
     {
         static WatchState Known() { var s = State(); s.Observe(new(A, Ip("10.0.0.5"))); s.EndRound(Answers((A, "10.0.0.5"))); s.Ready(); return s; }
-        var s = Known(); for (var i = 0; i < 2; i++) s.EndRound(Answers()); s.EndRound(Answers((A, "10.0.0.5"))); Assert.Empty(s.Items); // kurze Aussetzer zählen nicht
+        var s = Known(); for (var i = 0; i < 2; i++) s.EndRound(Answers()); s.EndRound(Answers((A, "10.0.0.5"))); Assert.Empty(s.Items); // short dropouts do not count
         for (var i = 0; i < 5; i++) s.EndRound(Answers()); s.EndRound(Answers((A, "10.0.0.5"))); Assert.Equal(WatchReason.Returned, s.Items[A].Reason);
-        var quick = Known(); quick.Observe(new(A, IsJoining: true)); Assert.Empty(quick.Items); // nur WLAN erneuert
+        var quick = Known(); quick.Observe(new(A, IsJoining: true)); Assert.Empty(quick.Items); // only renewed Wi-Fi
         quick.EndRound(Answers()); quick.Observe(new(A, IsJoining: true)); Assert.Equal((WatchReason.Returned, Ip("10.0.0.5")), (quick.Items[A].Reason, quick.Items[A].Ip!.Value));
     }
     [Fact] public void AddressArrivesLater()
     {
-        var s = State(); s.Ready(); s.Observe(new(A)); Assert.Empty(s.Items); // unauffälliger Verkehr ohne Adresse
+        var s = State(); s.Ready(); s.Observe(new(A)); Assert.Empty(s.Items); // ordinary traffic without an address
         s.Observe(new(A, HostName: "esp-1", IsJoining: true)); Assert.Null(s.Items[A].Ip);
         s.Observe(new(A, Ip("169.254.3.4"))); Assert.True(s.Items[A].IsLinkLocal && s.Items[A].IsForeign);
         s.Observe(new(A, Ip("10.0.0.7"))); s.Observe(new(A, Ip("192.168.1.7"))); Assert.Equal((Ip("10.0.0.7"), false, "esp-1"), (s.Items[A].Ip!.Value, s.Items[A].IsForeign, s.Items[A].HostName));
@@ -83,12 +83,12 @@ public class RemoteTests
     }
     [Fact] public void Failures()
     {
-        Assert.Contains("Schlüssel des Routers", RemoteFailure.Explain("Host key verification failed.\r\n", "r").Message); Assert.Contains("abgelehnt", RemoteFailure.Explain("root@r: Permission denied (publickey).", "r").Message); Assert.Contains("antwortet nicht", RemoteFailure.Explain("", "r").Message);
+        Assert.Contains("router’s key", RemoteFailure.Explain("Host key verification failed.\r\n", "r").Message); Assert.Contains("rejected", RemoteFailure.Explain("root@r: Permission denied (publickey).", "r").Message); Assert.Contains("does not respond", RemoteFailure.Explain("", "r").Message);
     }
     [Fact] public void ShellSyntax()
     {
         Assert.DoesNotContain("'", new StreamReader(typeof(RemoteRouter).Assembly.GetManifestResourceStream("relay.py")!).ReadToEnd());
-        if (OperatingSystem.IsWindows()) return; // dort fehlt /bin/sh
+        if (OperatingSystem.IsWindows()) return; // no /bin/sh there
         foreach (var ranges in new List<Interval>[] { [], [new(IPv4.Of("10.9.0.1").Raw, IPv4.Of("10.9.0.20").Raw)] })
         {
             using var p = System.Diagnostics.Process.Start("/bin/sh", ["-n", "-c", RemoteRouter.Command(Net, ranges)]); p.WaitForExit(); Assert.Equal(0, p.ExitCode);
@@ -97,12 +97,12 @@ public class RemoteTests
     }
 
     [Fact]
-    public void ErkenntEigenePktmonFilter()
+    public void DetectsOwnPktmonFilters()
     {
         const string head = "Paketfilter:\n     # Name                EtherType Protokoll Port \n     - ----                --------- --------- ---- \n";
-        const string own = "     1 NetzwerkscannerARP  ARP                      \n     2 NetzwerkscannerDHCP IPv4      UDP         67 \n";
+        const string own = "     1 NetworkScannerARP   ARP                      \n     2 NetworkScannerDHCP IPv4      UDP         67 \n";
         Assert.True(PacketListener.OnlyOwn(head + own));
-        Assert.False(PacketListener.OnlyOwn(head + own + "     3 MeinFilter          IPv4      TCP         80 \n"));
+        Assert.False(PacketListener.OnlyOwn(head + own + "     3 MyFilter            IPv4      TCP         80 \n"));
         Assert.False(PacketListener.OnlyOwn("Paketfilter:\n    Keine\n"));
     }
 }

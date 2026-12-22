@@ -32,7 +32,7 @@ public class ProtocolTests
     }
     [Fact] public void BrokenInputDoesNotCrash()
     {
-        Assert.Empty(DnsMessage.Parse([0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12])); // Schleife
+        Assert.Empty(DnsMessage.Parse([0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12])); // loop
         for (var n = 0; n < 20_000; n++)
         {
             var d = new byte[Random.Shared.Next(0, 120)]; Random.Shared.NextBytes(d);
@@ -67,12 +67,12 @@ public class ClassifierTests
 
     [Fact] public void Basics()
     {
-        var esp = Apply(Make("24:6F:28:A1:B2:0C", (6053, "ESPHome"))); Assert.Equal([Category.Esp], esp.Categories); Assert.Equal("ESP mit ESPHome", esp.Kind);
+        var esp = Apply(Make("24:6F:28:A1:B2:0C", (6053, "ESPHome"))); Assert.Equal([Category.Esp], esp.Categories); Assert.Equal("ESP running ESPHome", esp.Kind);
         Assert.Equal([Category.Modbus], Apply(Make("00:30:DE:42:0B:6A", (502, "Modbus")), new() { Modbus = new() }).Categories);
-        var nas = Apply(Make("00:11:32:7B:90:2D", (445, "SMB"), (631, "Drucken"), (5001, "Synology DSM"))); Assert.Equal([Category.Computer], nas.Categories); Assert.Equal("Synology DSM", nas.Kind);
-        var vm = Apply(Make("BC:24:11:00:00:01", (22, "SSH"), (9100, "Port 9100"))); Assert.Equal([Category.Computer], vm.Categories); Assert.Equal("Virtuelle Maschine", vm.Kind);
-        Assert.Equal([Category.Printer], Apply(Make("9C:AE:D3:00:00:01", (445, "SMB"), (631, "Drucken"), (9100, "Drucken"))).Categories);
-        var own = Make("00:11:32:7B:90:2D", (445, "SMB"), (3389, "Remotedesktop")); own.Names[NameSource.Own] = "PC"; Assert.Equal("Dieser PC", Apply(own).Kind); Assert.Equal([Category.Computer], own.Categories);
+        var nas = Apply(Make("00:11:32:7B:90:2D", (445, "SMB"), (631, "Printing"), (5001, "Synology DSM"))); Assert.Equal([Category.Computer], nas.Categories); Assert.Equal("Synology DSM", nas.Kind);
+        var vm = Apply(Make("BC:24:11:00:00:01", (22, "SSH"), (9100, "Port 9100"))); Assert.Equal([Category.Computer], vm.Categories); Assert.Equal("Virtual machine", vm.Kind);
+        Assert.Equal([Category.Printer], Apply(Make("9C:AE:D3:00:00:01", (445, "SMB"), (631, "Printing"), (9100, "Printing"))).Categories);
+        var own = Make("00:11:32:7B:90:2D", (445, "SMB"), (3389, "Remote Desktop")); own.Names[NameSource.Own] = "PC"; Assert.Equal("This PC", Apply(own).Kind); Assert.Equal([Category.Computer], own.Categories);
     }
     [Fact] public void RoutedDevices()
     {
@@ -83,9 +83,9 @@ public class ClassifierTests
             return Apply(Apply(d, f), f);
         }
         Assert.Equal([Category.Network], Routed("USW-48-PoE", [(22, "SSH")]).Categories); Assert.Equal([Category.Network], Routed("U7ProMeeting", [(22, "SSH")]).Categories);
-        Assert.Equal("UniFi-Konsole", Routed("unifi", [(53, "DNS")], "UniFi OS").Kind);
+        Assert.Equal("UniFi console", Routed("unifi", [(53, "DNS")], "UniFi OS").Kind);
         Assert.Equal([Category.Computer], Routed("NVR", [(554, "RTSP"), (5000, "Synology DSM")]).Categories); Assert.Equal([Category.Camera], Routed("cam", [(554, "RTSP")]).Categories);
-        var loxone = Routed("ae504F94000002", [(22, "SSH")]); Assert.Equal(("Loxone Electronics", "Loxone-Gerät"), (loxone.Vendor, loxone.Kind)); Assert.Equal([Category.Other], loxone.Categories);
+        var loxone = Routed("ae504F94000002", [(22, "SSH")]); Assert.Equal(("Loxone Electronics", "Loxone device"), (loxone.Vendor, loxone.Kind)); Assert.Equal([Category.Other], loxone.Categories);
         Assert.Null(Routed("DS-2CD2386G2-ISU-SL20230101AAWRFA1234567", [(554, "RTSP")]).Vendor); Assert.Equal([Category.Computer], Routed("signal-lamp-18", [(22, "SSH")]).Categories);
     }
     [Fact] public void BonjourModels()
@@ -110,38 +110,38 @@ public class HistoryTests
     [Fact] public void OnlyNewAfterBaseline()
     {
         Device a = D("AA", "10.0.0.2"), b = D("BB", "10.0.0.3"), c = D("CC", "10.0.1.9"); var h = new ScanHistory();
-        h.Record([a], Net24, true); Assert.False(h.IsNew(a)); // erster Scan: kein Vergleich
-        h.Record([a, b, c], Net24, true); Assert.True(h.IsNew(b)); Assert.False(h.IsNew(a)); Assert.False(h.IsNew(c)); // c liegt außerhalb des bisherigen Bereichs
-        h.Record([a, b], Net24, true); Assert.True(h.IsNew(b)); // bleibt in dieser Sitzung neu
+        h.Record([a], Net24, true); Assert.False(h.IsNew(a)); // first scan: no comparison
+        h.Record([a, b, c], Net24, true); Assert.True(h.IsNew(b)); Assert.False(h.IsNew(a)); Assert.False(h.IsNew(c)); // c is outside the previous range
+        h.Record([a, b], Net24, true); Assert.True(h.IsNew(b)); // stays new in this session
         var next = Reload(h); next.Record([a, b, D("AA", "10.0.0.77")], Net24, true);
-        Assert.False(next.IsNew(b)); Assert.NotNull(next.Baseline("n")); Assert.False(next.IsNew(D("AA", "10.0.0.77"))); // neue IP, gleiches Gerät
+        Assert.False(next.IsNew(b)); Assert.NotNull(next.Baseline("n")); Assert.False(next.IsNew(D("AA", "10.0.0.77"))); // new IP, same device
     }
     [Fact] public void MissingMacIsNotNew()
     {
         var h = new ScanHistory(); h.Record([D("AA", "10.0.0.2")], Net24, true);
         var bare = D(null, "10.0.0.2"); h.Record([bare], Net24, false); Assert.False(h.IsNew(bare)); Assert.Null(h.Known(bare));
-        bare = D(null, "10.0.0.2", "vpn 10.0.0.0/24"); h.Record([bare], Net24, true); Assert.NotNull(h.Known(bare)); // geroutet: dort zählt die IP
+        bare = D(null, "10.0.0.2", "vpn 10.0.0.0/24"); h.Record([bare], Net24, true); Assert.NotNull(h.Known(bare)); // routed: the IP counts there
     }
     [Fact] public void RemembersFoundNames()
     {
         var h = new ScanHistory(); var full = D("AA", "10.0.0.2"); full.Names = new() { [NameSource.Mdns] = "wled-livingroom", [NameSource.Web] = "WLED" }; h.Record([full], Net24, true);
         var weak = D("AA", "10.0.0.2"); weak.Names[NameSource.Web] = "WLED"; h = Reload(h); h.Record([weak], Net24, true); Assert.Equal("wled-livingroom", h.Completed(weak).Name);
-        weak.Names[NameSource.Dns] = "neu"; Assert.Equal("neu", h.Completed(weak).Name); Assert.Empty(h.Completed(D("BB", "10.0.0.3")).Names); // aktueller Name aus dem Netz gewinnt
+        weak.Names[NameSource.Dns] = "new"; Assert.Equal("new", h.Completed(weak).Name); Assert.Empty(h.Completed(D("BB", "10.0.0.3")).Names); // the current name from the network wins
     }
     [Fact] public void CancelledScanSetsNoBaseline() { var h = new ScanHistory(); h.Record([D("AA", "10.0.0.2")], Net24, false); h.Record([D("BB", "10.0.0.3")], Net24, true); Assert.False(h.IsNew(D("BB", "10.0.0.3"))); }
     [Fact] public void MissingNotesAndRoutedKeys()
     {
         var h = new ScanHistory(); Device a = D("AA:00:00:00:00:01", "10.0.0.2"), b = D("AA:00:00:00:00:02", "10.0.0.3");
-        h.Record([a, b], Net24, true); h.SetNote(b, "Keller"); Assert.Equal(["Keller"], Reload(h).MissingFrom([a], Net24).Select(m => m.Note));
+        h.Record([a, b], Net24, true); h.SetNote(b, "Basement"); Assert.Equal(["Basement"], Reload(h).MissingFrom([a], Net24).Select(m => m.Note));
         Assert.Empty(h.MissingFrom([a, b], Net24)); Assert.Empty(h.MissingFrom([a], InputParser.Addresses("10.0.0.50")));
-        // Geroutet: Eine nur manchmal lesbare MAC darf das Gerät nicht neu erscheinen lassen.
+        // Routed: a MAC that is only sometimes readable must not make the device appear new.
         h.Record([D(null, "10.0.0.9", "vpn x")], Net24, true); var known = D("AA:00:00:00:00:09", "10.0.0.9", "vpn x"); h.Record([known], Net24, true); Assert.False(h.IsNew(known));
     }
     [Fact] public void FullPortScanSurvivesRescan()
     {
         var old = D("AA", "10.0.0.2"); old.FullPortScan = DateTime.Now; old.Ports = [.. new[] { 22, 80, 1880 }.Select(n => new OpenPort((ushort)n, "x", OpenWith.None))];
         var next = D("AA", "10.0.0.7"); next.Ports = [new(80, "HTTP", OpenWith.Http)];
-        Assert.Equal([80, 1880], next.KeepingPorts(old, InputParser.Ports("22, 80")).Ports.Select(p => (int)p.Number)); // 22 wurde geprüft und ist zu
+        Assert.Equal([80, 1880], next.KeepingPorts(old, InputParser.Ports("22, 80")).Ports.Select(p => (int)p.Number)); // 22 was checked and is closed
     }
 }
 
@@ -155,7 +155,7 @@ public class IdentifyTests
     }
     [Fact] public void WledTasmotaLoxone()
     {
-        Assert.Equal(new ProductInfo("WLED mit 60 LEDs", "WLED", null, "ESP32", "0.15.0", "24:6F:28:00:00:02"), Identify.Wled("""{"ver":"0.15.0","leds":{"count":60},"name":"WLED","arch":"esp32","mac":"246f28000002","brand":"WLED"}"""));
+        Assert.Equal(new ProductInfo("WLED with 60 LEDs", "WLED", null, "ESP32", "0.15.0", "24:6F:28:00:00:02"), Identify.Wled("""{"ver":"0.15.0","leds":{"count":60},"name":"WLED","arch":"esp32","mac":"246f28000002","brand":"WLED"}"""));
         var t = Identify.Tasmota("""{"Status":{"DeviceName":"Pumpe","FriendlyName":["Tasmota"]},"StatusFWR":{"Version":"14.2.0(tasmota)","Hardware":"ESP8266EX"},"StatusNET":{"Mac":"FC:B4:67:00:00:01"}}""")!; Assert.Equal(("Pumpe", "14.2.0", "FC:B4:67:00:00:01"), (t.Name, t.Firmware, t.Mac));
         var l = Identify.Loxone("""{"LL": { "control": "dev/cfg/api", "value": "{'snr': '50:4F:94:00:00:01', 'version':'14.5.12.7'}", "Code": "200"}}""")!; Assert.Equal(("50:4F:94:00:00:01", "14.5.12.7"), (l.Mac, l.Firmware));
     }

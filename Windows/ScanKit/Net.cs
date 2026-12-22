@@ -7,7 +7,7 @@ static class Net
 {
     static readonly bool OnWindows = OperatingSystem.IsWindows();
 
-    /// Legt den Adapter fest, sonst entscheidet bei mehreren Netzen die Routingtabelle.
+    /// Fixes the adapter, otherwise the routing table decides when there are several networks.
     static void Bind(Socket s, int? nic)
     {
         if (!OnWindows || nic is not { } index || index <= 0) return;
@@ -17,7 +17,7 @@ static class Net
     public static Socket Udp(int? nic)
     {
         var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        // Sonst wirft Windows beim Empfang einen Fehler, sobald ein Gerät „Port geschlossen“ meldet.
+        // Otherwise Windows throws an error on receive as soon as a device reports "port closed".
         if (OnWindows) try { s.IOControl(unchecked((int)0x9800000C), [0], null); } catch (SocketException) { }
         Bind(s, nic);
         return s;
@@ -26,7 +26,7 @@ static class Net
     public static Socket Tcp(int? nic)
     {
         var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { LingerState = new LingerOption(true, 0) };
-        // Windows wiederholt abgelehnte Verbindungen sonst zwei Sekunden lang. SIO_TCP_INITIAL_RTO: Standardzeit, keine Wiederholung.
+        // Otherwise Windows repeats refused connections for two seconds. SIO_TCP_INITIAL_RTO: default time, no retransmission.
         if (OnWindows) try { s.IOControl(unchecked((int)0x98000011), [0xFF, 0xFF, 0xFE, 0], null); } catch (SocketException) { }
         Bind(s, nic);
         return s;
@@ -50,7 +50,7 @@ static class Net
     }
 }
 
-/// Kurze TCP-Unterhaltung für Banner und Modbus.
+/// Short TCP conversation for banners and Modbus.
 sealed class TcpSession : IDisposable
 {
     readonly Socket socket;
@@ -90,13 +90,13 @@ enum ProbeResult { Open, Refused, Silent, Unreachable }
 
 static class TcpScanner
 {
-    /// Viele Verbindungsversuche parallel. Jede Verbindung wird sofort wieder geschlossen. `result` läuft nie gleichzeitig.
+    /// Many connection attempts in parallel. Every connection is closed again immediately. `result` never runs concurrently.
     public static async Task Run(int count, Func<int, Probe> probe, int parallel, double timeout, CancellationToken cancel, Action<int>? progress, Action<Probe, ProbeResult, double> result)
     {
-        // Der Verbindungsaufruf blockiert unter Windows je nach Netzwerkfilter einige Millisekunden.
+        // On Windows the connect call blocks for a few milliseconds, depending on the network filter.
         ThreadPool.GetMinThreads(out var workers, out var io); if (workers < 64) ThreadPool.SetMinThreads(64, io);
         int next = -1, finished = 0; var gate = new Lock(); var limit = TimeSpan.FromSeconds(timeout);
-        // Windows wiederholt hier keine verlorenen Pakete (siehe Net.Tcp). Das übernimmt eine zweite Runde, aber nur bei Geräten, die sonst meist antworten.
+        // Windows does not repeat lost packets here (see Net.Tcp). A second round does that, but only for devices that usually answer.
         List<Probe> silent = []; Dictionary<IPv4, int> answers = [];
         async Task Worker()
         {
@@ -129,7 +129,7 @@ static class TcpScanner
 
     static async Task<ProbeResult> Attempt(Probe p, TimeSpan limit)
     {
-        // Ereignisse statt Ausnahmen: Bei Zehntausenden abgelehnten Verbindungen wären Ausnahmen zu teuer.
+        // Events instead of exceptions: with tens of thousands of refused connections, exceptions would be too expensive.
         using var args = new SocketAsyncEventArgs { RemoteEndPoint = new IPEndPoint(p.Ip.Address, p.Port) };
         var done = new TaskCompletionSource<SocketError>(TaskCreationOptions.RunContinuationsAsynchronously);
         args.Completed += (_, e) => done.TrySetResult(e.SocketError);

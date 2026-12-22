@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace ScanKit;
 
-/// Was ein Gerät über sich selbst verrät. Alle Abfragen lesen nur und senden keine Zugangsdaten.
+/// What a device reveals about itself. All queries only read and never send credentials.
 sealed record ProductInfo(string Kind, string Source, string? Name = null, string? Model = null, string? Firmware = null, string? Mac = null);
 
 static class Text
@@ -20,7 +20,7 @@ static class Text
 
 static class Identify
 {
-    // MARK: Antworten auswerten
+    // MARK: Parsing responses
 
     public static string? NormalizedMac(string? text)
     {
@@ -34,7 +34,7 @@ static class Identify
     }
     static JsonElement? Get(JsonElement? o, string key) => o is { ValueKind: JsonValueKind.Object } e && e.TryGetProperty(key, out var v) && v.ValueKind != JsonValueKind.Null ? v : null;
     static string? Str(JsonElement? o, string key) => Get(o, key) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
-    /// Werksnamen sagen nichts aus und verdrängen sonst bessere Namen.
+    /// Factory names say nothing and would otherwise displace better names.
     static string? OwnName(string? value, string? factory = null) => Text.Clean(value, 60) is { } t && !t.Equals(factory, StringComparison.OrdinalIgnoreCase) ? t : null;
 
     public static ProductInfo? Shelly(string body)
@@ -52,7 +52,7 @@ static class Identify
         var o = Object(body);
         if (Str(o, "ver") is not { } version || Str(o, "brand") != "WLED" && Get(o, "leds") is null) return null;
         var count = Get(Get(o, "leds"), "count") is { ValueKind: JsonValueKind.Number } c ? c.GetInt32() : (int?)null;
-        return new(count is null ? "WLED" : $"WLED mit {count} LEDs", "WLED", OwnName(Str(o, "name"), "WLED"), Str(o, "arch")?.ToUpperInvariant(), version, NormalizedMac(Str(o, "mac")));
+        return new(count is null ? "WLED" : L($"WLED with {count} LEDs"), "WLED", OwnName(Str(o, "name"), "WLED"), Str(o, "arch")?.ToUpperInvariant(), version, NormalizedMac(Str(o, "mac")));
     }
 
     public static ProductInfo? Tasmota(string body)
@@ -72,7 +72,7 @@ static class Identify
         return new("Loxone Miniserver", "Loxone", Firmware: version.Success ? version.Groups[1].Value : null, Mac: NormalizedMac(snr.Groups[1].Value));
     }
 
-    /// Antwort auf „Hello“ der ESPHome-Schnittstelle. Verschlüsselte Geräte antworten anders und liefern hier nichts.
+    /// Response to "Hello" of the ESPHome API. Encrypted devices answer differently and yield nothing here.
     public static ProductInfo? EspHome(byte[] d)
     {
         var i = 1;
@@ -93,10 +93,10 @@ static class Identify
         }
         if (!texts.ContainsKey(3) && !texts.ContainsKey(4)) return null;
         var fw = Regex.Match(texts.GetValueOrDefault(3) ?? "", @"v?(\d{4}\.[\w.]+)");
-        return new("ESP mit ESPHome", "ESPHome", OwnName(texts.GetValueOrDefault(4)), Firmware: fw.Success ? fw.Groups[1].Value : null);
+        return new(L("ESP running ESPHome"), "ESPHome", OwnName(texts.GetValueOrDefault(4)), Firmware: fw.Success ? fw.Groups[1].Value : null);
     }
 
-    // MARK: Abfragen
+    // MARK: Queries
 
     public static async Task<ProductInfo?> EspHome(IPv4 ip, int port, int? nic)
     {
@@ -104,7 +104,7 @@ static class Identify
         return s is null ? null : EspHome(await s.Exchange([0, 0, 1], 1.5, d => d.Count > 2 && d.Count >= 3 + d[1]));
     }
 
-    /// Fragt nur nach, wenn es schon einen Hinweis auf das Produkt gibt.
+    /// Only asks if there is already a hint about the product.
     public static async Task<ProductInfo?> Web(IPv4 ip, Device device, Findings f)
     {
         if (device.Ports.Where(p => f.Pages.ContainsKey(p.Number)).MinBy(p => p.Number) is not { } port) return null;
@@ -120,7 +120,7 @@ static class Identify
         return vendor.Contains("espressif") || vendor.Contains("shelly") || vendor.Contains("allterco") ? Shelly(await Fetch("/shelly")) : null;
     }
 
-    /// Hikvision verschlüsselt Modell und Seriennummer im Gerätenamen, z. B. „DS-2CD2386G2-ISU-SL20230101AAWR…“.
+    /// Hikvision encodes model and serial number in the device name, e.g. "DS-2CD2386G2-ISU-SL20230101AAWR…".
     public static string? HikvisionModel(string name)
     {
         var cut = Regex.Match(name, @"20\d{6}[A-Z]{2}");
@@ -134,7 +134,7 @@ static class Snmp
     static readonly byte[] Base = [0x2B, 6, 1, 2, 1, 1];
     static byte[] Tlv(byte type, params byte[] body) => [type, (byte)body.Length, .. body];
 
-    /// Lesende Anfrage nach Beschreibung und Name mit der üblichen Kennung „public“.
+    /// Read-only request for description and name with the usual community "public".
     public static readonly byte[] Request = MakeRequest();
     static byte[] MakeRequest()
     {
@@ -180,7 +180,7 @@ static class Snmp
 
 public sealed class WakeFailure(string message) : Exception(message)
 {
-    public const string NotLocal = "Wake-on-LAN funktioniert nur in einem Netz, mit dem dieser PC direkt verbunden ist.";
+    public static string NotLocal => L("Wake-on-LAN only works in a network this PC is directly connected to.");
 }
 
 public static class WakeOnLan
@@ -196,7 +196,7 @@ public static class WakeOnLan
 
     public static void Wake(string mac, IPv4 lastIp, IEnumerable<NetworkAdapter> adapters)
     {
-        var packet = Packet(mac) ?? throw new WakeFailure("Für dieses Gerät ist keine feste MAC-Adresse bekannt.");
+        var packet = Packet(mac) ?? throw new WakeFailure(L("No permanent MAC address is known for this device."));
         var adapter = AdapterFor(lastIp, adapters) ?? throw new WakeFailure(WakeFailure.NotLocal);
         var sent = false;
         using var s = Net.Udp(adapter.Index);
@@ -204,13 +204,13 @@ public static class WakeOnLan
         for (var i = 0; i < 3; i++, Thread.Sleep(50))
             foreach (var target in new[] { adapter.Network.Broadcast, new IPv4(uint.MaxValue) })
                 try { s.SendTo(packet, new System.Net.IPEndPoint(target.Address, 9)); sent = true; } catch (System.Net.Sockets.SocketException) { }
-        if (!sent) throw new WakeFailure("Das Weckpaket konnte nicht gesendet werden. Prüfe die Netzwerkverbindung.");
+        if (!sent) throw new WakeFailure(L("The wake-up packet could not be sent. Check the network connection."));
     }
 }
 
 public static class Csv
 {
-    /// UTF-8 mit BOM, damit Excel Umlaute erkennt. Texte aus dem Netz dürfen keine Formeln auslösen.
+    /// UTF-8 with BOM so that Excel recognizes umlauts. Texts from the network must not trigger formulas.
     public static byte[] Make(IEnumerable<IEnumerable<string>> rows, char separator)
     {
         string Field(string t)

@@ -1,4 +1,4 @@
-<UserControl x:Class="Netzwerkscanner.DeviceList" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Netzwerkscanner">
+<UserControl x:Class="NetworkScanner.DeviceList" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
     <UserControl.Resources>
         <CollectionViewSource x:Name="Grouped" IsSourceGrouped="True" />
     </UserControl.Resources>
@@ -15,14 +15,14 @@
                 <DropDownButton x:Name="FilterButton">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE71C;" FontSize="14" />
-                        <TextBlock Text="Dienst oder Port" />
+                        <TextBlock Text="{local:Tr Key='Service or Port'}" />
                     </StackPanel>
                     <DropDownButton.Flyout>
                         <Flyout x:Name="FilterFlyout" Placement="BottomEdgeAlignedLeft">
                             <StackPanel Width="300" Spacing="10">
                                 <Grid>
-                                    <TextBlock Text="Im Netz gefunden" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Geräte" Style="{StaticResource SecondaryCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <TextBlock Text="{local:Tr Key='Found on the Network'}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="{local:Tr Key='Devices'}" Style="{StaticResource SecondaryCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 </Grid>
                                 <ScrollViewer MaxHeight="340">
                                     <StackPanel x:Name="ServiceList" Margin="0,0,14,0" />
@@ -33,22 +33,19 @@
                                         <ColumnDefinition Width="90" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Anderer Port" VerticalAlignment="Center" />
-                                    <TextBox x:Name="OtherPort" Grid.Column="1" PlaceholderText="8006" AutomationProperties.Name="Anderer Port" />
-                                    <Button x:Name="OtherPortAdd" Grid.Column="2" Content="Filtern" IsEnabled="False" />
+                                    <TextBlock Text="{local:Tr Key='Other port'}" VerticalAlignment="Center" />
+                                    <TextBox x:Name="OtherPort" Grid.Column="1" PlaceholderText="8006" AutomationProperties.Name="{local:Tr Key='Other port'}" />
+                                    <Button x:Name="OtherPortAdd" Grid.Column="2" Content="{local:Tr Key='Filter'}" IsEnabled="False" />
                                 </Grid>
-                                <HyperlinkButton x:Name="EditPorts" Content="Portliste bearbeiten" Padding="0" />
+                                <HyperlinkButton x:Name="EditPorts" Content="{local:Tr Key='Edit Port List'}" Padding="0" />
                             </StackPanel>
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
                 <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="6" />
-                <ComboBox x:Name="Combine" Visibility="Collapsed" AutomationProperties.Name="Verknüpfung" SelectedIndex="0">
-                    <x:String>Eines genügt</x:String>
-                    <x:String>Alle müssen zutreffen</x:String>
-                </ComboBox>
+                <ComboBox x:Name="Combine" Visibility="Collapsed" AutomationProperties.Name="{local:Tr Key='Combine filters'}" />
                 <TextBlock x:Name="FilterInfo" Style="{StaticResource Secondary}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                <HyperlinkButton x:Name="ClearFilters" Content="Zurücksetzen" Visibility="Collapsed" />
+                <HyperlinkButton x:Name="ClearFilters" Content="{local:Tr Key='Reset'}" Visibility="Collapsed" />
             </StackPanel>
         </ScrollViewer>
         <InfoBar x:Name="NewBar" Grid.Row="1" Margin="16,0,16,8" IsClosable="False" Severity="Informational">
@@ -58,7 +55,7 @@
         </InfoBar>
         <local:TableHeader x:Name="Header" Grid.Row="2" />
         <Border Grid.Row="3" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-        <ListView x:Name="List" Grid.Row="4" SelectionMode="Extended" ItemContainerStyle="{StaticResource TableRow}" AutomationProperties.Name="Geräte" Padding="0,2,0,8">
+        <ListView x:Name="List" Grid.Row="4" SelectionMode="Extended" ItemContainerStyle="{StaticResource TableRow}" AutomationProperties.Name="{local:Tr Key='Devices'}" Padding="0,2,0,8">
             <ListView.ItemContainerTransitions>
                 <TransitionCollection />
             </ListView.ItemContainerTransitions>

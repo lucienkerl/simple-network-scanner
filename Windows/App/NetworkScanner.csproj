@@ -3,10 +3,10 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
-    <RootNamespace>Netzwerkscanner</RootNamespace>
-    <AssemblyName>Netzwerkscanner</AssemblyName>
-    <Product>Netzwerkscanner</Product>
-    <AssemblyTitle>Netzwerkscanner</AssemblyTitle>
+    <RootNamespace>NetworkScanner</RootNamespace>
+    <AssemblyName>NetworkScanner</AssemblyName>
+    <Product>Network Scanner</Product>
+    <AssemblyTitle>Network Scanner</AssemblyTitle>
     <Version>0.4.0</Version>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
@@ -18,20 +18,21 @@
     <SelfContained>true</SelfContained>
     <EnableMsixTooling>true</EnableMsixTooling>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\Netzwerkscanner.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\NetworkScanner.ico</ApplicationIcon>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
-    <NeutralLanguage>de</NeutralLanguage>
+    <NeutralLanguage>en</NeutralLanguage>
     <PublishReadyToRun>true</PublishReadyToRun>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Nur die Oberfläche, ohne die KI-, Such- und Widget-Teile des Gesamtpakets. -->
+    <!-- Only the interface, without the AI, search and widget parts of the full package. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <ProjectReference Include="..\ScanKit\ScanKit.csproj" />
-    <Content Include="Assets\Netzwerkscanner.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\NetworkScanner.ico" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="ScanKit" />
+    <Using Include="ScanKit.Localization" Static="true" />
     <Using Include="Microsoft.UI.Xaml" />
     <Using Include="Microsoft.UI.Xaml.Controls" />
   </ItemGroup>

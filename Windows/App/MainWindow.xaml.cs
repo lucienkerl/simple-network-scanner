@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.System;
 
-namespace Netzwerkscanner;
+namespace NetworkScanner;
 
 public sealed partial class MainWindow : Window
 {
@@ -12,7 +12,7 @@ public sealed partial class MainWindow : Window
     public AppModel Model { get; } = new();
     readonly Dictionary<NavigationViewItem, (Page Page, Category Category, TextBlock Count)> items = [];
     readonly Dictionary<StoredScan, NavigationViewItem> scanItems = [];
-    readonly NavigationViewItemHeader scansHeader = new() { Content = "Gescannte Bereiche" };
+    readonly NavigationViewItemHeader scansHeader = new() { Content = L("Scanned Ranges") };
     double paneWidth = 340;
     bool isRefreshing, hasDialog;
 
@@ -20,10 +20,10 @@ public sealed partial class MainWindow : Window
     {
         Current = this;
         InitializeComponent();
-        ExtendsContentIntoTitleBar = true; SetTitleBar(Bar);
-        AppWindow.SetIcon("Assets/Netzwerkscanner.ico");
+        Title = L("Network Scanner"); ExtendsContentIntoTitleBar = true; SetTitleBar(Bar);
+        AppWindow.SetIcon("Assets/NetworkScanner.ico");
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        // Die Fensterknöpfe richten sich sonst nicht nach dem Design des Inhalts.
+        // Otherwise the caption buttons do not follow the theme of the content.
         void Caption() => AppWindow.TitleBar.PreferredTheme = Root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
         Root.ActualThemeChanged += (_, _) => Caption(); Caption();
         var scale = Scale();
@@ -51,7 +51,7 @@ public sealed partial class MainWindow : Window
 
         Model.Changed += Refresh;
         Model.Message += (title, text) => _ = Ask(title, text, null);
-        Model.ConfirmLargeScan += async text => { if (await Ask("Großen Bereich scannen?", text, "Scannen")) Model.StartScan(confirmed: true); };
+        Model.ConfirmLargeScan += async text => { if (await Ask(L("Scan a large range?"), text, L("Scan"))) Model.StartScan(confirmed: true); };
         Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) _ = Model.RefreshAdapters(); };
         Closed += (_, _) => { Model.PlugIn.Stop(); Model.Foreign.Stop(); Model.StopScan(); Model.SaveNotes(); };
         Refresh();
@@ -74,10 +74,10 @@ public sealed partial class MainWindow : Window
             AutomationProperties.SetName(item, text); ToolTipService.SetToolTip(item, null);
             items[item] = (page, category, count); Nav.MenuItems.Add(item);
         }
-        Header("Geräte"); Item("Alle Geräte", "\uE8A9", Page.All); Item("Neu", "\uE734", Page.New); Item("Nicht gefunden", "\uF384", Page.Missing);
-        Header("Gerät suchen"); Item("Einsteck-Modus", "\uE88E", Page.PlugIn); Item("Fremde IP-Adressen", "\uE774", Page.Foreign);
-        Header("Gerätearten"); foreach (var c in Enum.GetValues<Category>()) Item(c.Label(), Glyph.For(c), Page.Category, c);
-        Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) s.Content = "Einstellungen"; };
+        Header(L("Devices")); Item(L("All Devices"), "\uE8A9", Page.All); Item(L("New"), "\uE734", Page.New); Item(L("Not Found"), "\uF384", Page.Missing);
+        Header(L("Find a Device")); Item(L("Newly Connected"), "\uE88E", Page.PlugIn); Item(L("Foreign IP Addresses"), "\uE774", Page.Foreign);
+        Header(L("Device Types")); foreach (var c in Enum.GetValues<Category>()) Item(c.Label(), Glyph.For(c), Page.Category, c);
+        Nav.Loaded += (_, _) => { if (Nav.SettingsItem is NavigationViewItem s) { s.Content = L("Settings"); AutomationProperties.SetName(s, L("Settings")); } };
         Nav.ItemInvoked += (_, e) =>
         {
             if (e.IsSettingsInvoked) { Model.Go(Page.Settings); return; }
@@ -112,11 +112,11 @@ public sealed partial class MainWindow : Window
             {
                 item = scanItems[scan] = new NavigationViewItem { Icon = new FontIcon { Glyph = "\uEC27" }, SelectsOnInvoked = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
                 var menu = new MenuFlyout();
-                menu.Add("Erneut scannen", "\uE72C", () => Model.Rescan(scan)); menu.Add("Aus der Liste entfernen", "\uE738", () => Model.Remove(scan));
+                menu.Add(L("Scan Again"), "\uE72C", () => Model.Rescan(scan)); menu.Add(L("Remove from List"), "\uE738", () => Model.Remove(scan));
                 item.ContextFlyout = menu;
                 Nav.MenuItems.Insert(Nav.MenuItems.IndexOf(scansHeader) + 1 + i, item);
             }
-            var text = $"{(scan.Devices.Count == 1 ? "1 Gerät" : $"{scan.Devices.Count} Geräte")}, {scan.Date:t}"; var shown = Model.Shown == scan;
+            var text = $"{(scan.Devices.Count == 1 ? L("1 device") : L($"{scan.Devices.Count} devices"))}, {scan.Date:t}"; var shown = Model.Shown == scan;
             if (item.Tag as string == text + shown) continue;
             item.Tag = text + shown;
             item.Content = Labeled(new StackPanel
@@ -124,12 +124,12 @@ public sealed partial class MainWindow : Window
                 Padding = new(0, 6, 0, 6),
                 Children = { new TextBlock { Text = scan.Range, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = shown ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal }, new TextBlock { Text = text, Style = (Style)Application.Current.Resources["SecondaryCaption"] } }
             }, new FontIcon { Glyph = shown ? "\uE73E" : "", FontSize = 12, Margin = new(8, 0, 4, 0) });
-            AutomationProperties.SetName(item, $"{scan.Range}, {text}{(shown ? ", wird angezeigt" : "")}");
+            AutomationProperties.SetName(item, shown ? L($"{scan.Range}, {text}, currently shown") : $"{scan.Range}, {text}");
         }
         foreach (var item in scanItems.Values) item.IsEnabled = !Model.IsScanning;
     }
 
-    // MARK: Werkzeugleiste
+    // MARK: Toolbar
 
     void BuildAdapters()
     {
@@ -142,12 +142,12 @@ public sealed partial class MainWindow : Window
                 var detail = a.IsLocal ? $"{a.Network}  ·  {a.Note}" : a.Note;
                 var box = new CheckBox { IsChecked = Model.SelectedAdapters.Contains(a.Id), MinHeight = 40, Content = new StackPanel { Children = { new TextBlock { Text = a.Name }, new TextBlock { Text = detail, Style = (Style)Application.Current.Resources["SecondaryCaption"] } } } };
                 AutomationProperties.SetName(box, $"{a.Name}, {detail}");
-                // Ein Adapter muss ausgewählt bleiben.
+                // One adapter must stay selected.
                 box.Click += (_, _) => { Model.SetAdapter(a, box.IsChecked == true); box.IsChecked = Model.SelectedAdapters.Contains(a.Id); };
                 AdapterList.Children.Add(box);
             }
         }
-        if (AdapterList.Children.Count == 0) AdapterList.Children.Add(new TextBlock { Text = "Kein Netzwerk verbunden", Style = (Style)Application.Current.Resources["Secondary"] });
+        if (AdapterList.Children.Count == 0) AdapterList.Children.Add(new TextBlock { Text = L("No Network Connected"), Style = (Style)Application.Current.Resources["Secondary"] });
     }
 
     void BuildMenu()
@@ -156,10 +156,10 @@ public sealed partial class MainWindow : Window
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear(); var hasRows = Model.HasScanned && Model.Page is Page.All or Page.New or Page.Category && Model.Visible().Count > 0;
-            menu.Add("Als CSV exportieren …", "\uE74E", Export, hasRows && !Model.IsScanning, "Strg+E");
-            menu.Add("IP-Adressen der angezeigten Geräte kopieren", "\uE8C8", CopyVisible, hasRows, "Strg+Umschalt+C");
+            menu.Add(L("Export as CSV…"), "\uE74E", Export, hasRows && !Model.IsScanning, L("Ctrl+E"));
+            menu.Add(L("Copy IP Addresses of Devices Shown"), "\uE8C8", CopyVisible, hasRows, L("Ctrl+Shift+C"));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Add("Vorgeschlagenen Bereich wiederherstellen", "\uE7A7", Model.ResetRange, Model.RangeEdited && !Model.IsScanning);
+            menu.Add(L("Restore Suggested Range"), "\uE7A7", Model.ResetRange, Model.RangeEdited && !Model.IsScanning);
         };
         MoreButton.Flyout = menu;
     }
@@ -171,7 +171,7 @@ public sealed partial class MainWindow : Window
         var rows = Model.Visible();
         if (rows.Count == 0 || Model.IsScanning) return;
         var picker = new FileSavePicker(AppWindow.Id) { SuggestedFileName = Model.ExportName, DefaultFileExtension = ".csv" };
-        picker.FileTypeChoices.Add("CSV-Datei", [".csv"]);
+        picker.FileTypeChoices.Add(L("CSV file"), [".csv"]);
         if (await picker.PickSaveFileAsync() is { } file) Model.Export(file.Path, rows);
     }
 
@@ -192,7 +192,7 @@ public sealed partial class MainWindow : Window
         for (var i = 0; i < 9; i++) { var index = i; Key(VirtualKey.Number1 + i, ctrl, () => { if (index < Model.Scans.Count) { if (Model.Page is Page.Settings or Page.PlugIn or Page.Foreign) Model.Go(Page.All); Model.Show(Model.Scans[index]); } }); }
     }
 
-    // MARK: Anzeige
+    // MARK: Display
 
     Device? Shown => Model.Watch is { } w ? w.DeviceFor(w.Selection) : Model.HasScanned && Model.Page is Page.All or Page.New or Page.Category ? Model.SelectedDevice : null;
 
@@ -206,7 +206,7 @@ public sealed partial class MainWindow : Window
         if (Extra.Text != Model.ExtraPortsText) Extra.Text = Model.ExtraPortsText;
         AdapterButton.IsEnabled = Range.IsEnabled = Extra.IsEnabled = !Model.IsScanning;
         ResetRange.Visibility = Model.RangeEdited && !Model.IsScanning ? Visibility.Visible : Visibility.Collapsed;
-        ScanText.Text = Model.IsScanning ? "Stopp" : "Scannen"; ScanIcon.Glyph = Model.IsScanning ? "\uE71A" : "\uE768"; ScanButton.IsEnabled = Model.RangeText.Trim().Length > 0;
+        ScanText.Text = Model.IsScanning ? L("Stop") : L("Scan"); ScanIcon.Glyph = Model.IsScanning ? "\uE71A" : "\uE768"; ScanButton.IsEnabled = Model.RangeText.Trim().Length > 0;
 
         void Show(FrameworkElement view, bool on, Action refresh) { view.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (on) refresh(); }
         var isList = page is Page.All or Page.New or Page.Category;
@@ -221,24 +221,24 @@ public sealed partial class MainWindow : Window
         PaneColumn.Width = new(device is null ? 0 : paneWidth);
         Pane.Show(device);
 
-        StatusText.Text = Model.IsScanning ? Model.Phase : Model.Watch?.End is { } end ? $"Läuft, bis du die Seite verlässt, längstens bis {end:t}" : Model.Notice ?? (Model.Watch is not null ? "Läuft nicht im Hintergrund"
-            : Model.HasScanned ? $"{Counted()}{Model.Summary}" : Model.History.LastScan is { } last ? $"Letzter Scan: {last:f}" : "Noch kein Scan auf diesem PC");
+        StatusText.Text = Model.IsScanning ? Model.Phase : Model.Watch?.End is { } end ? L($"Runs until you leave this page, until {end:t} at the latest") : Model.Notice ?? (Model.Watch is not null ? L("Does not run in the background")
+            : Model.HasScanned ? $"{Counted()}{Model.Summary}" : Model.History.LastScan is { } last ? L($"Last scan: {last:g}") : L("No scans on this PC yet"));
         ToolTipService.SetToolTip(StatusText, Model.Summary.Length > 80 && Model.HasScanned ? Model.Summary : null);
         StatusProgress.Visibility = Model.IsScanning ? Visibility.Visible : Visibility.Collapsed; StatusProgress.Value = Model.Progress;
         isRefreshing = false;
     }
-    string Counted() => Model.Page is Page.All or Page.New or Page.Category ? Devices.ShownCount switch { 1 => "1 Gerät  ·  ", var n => $"{n} Geräte  ·  " } : "";
+    string Counted() => Model.Page is Page.All or Page.New or Page.Category ? Devices.ShownCount switch { 1 => L("1 device  ·  "), var n => L($"{n} devices  ·  ") } : "";
 
-    // MARK: Dialoge
+    // MARK: Dialogs
 
     public async Task<bool> Ask(string title, string text, string? action)
     {
-        var dialog = new ContentDialog { Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, CloseButtonText = action is null ? "OK" : "Abbrechen" };
+        var dialog = new ContentDialog { Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, CloseButtonText = action is null ? "OK" : L("Cancel") };
         if (action is not null) { dialog.PrimaryButtonText = action; dialog.DefaultButton = ContentDialogButton.Primary; }
         return await Present(dialog) == ContentDialogResult.Primary;
     }
 
-    /// Windows erlaubt nur einen Dialog gleichzeitig.
+    /// Windows allows only one dialog at a time.
     public async Task<ContentDialogResult> Present(ContentDialog dialog)
     {
         if (hasDialog || Root.XamlRoot is null) return ContentDialogResult.None;
@@ -253,8 +253,8 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(box, "Name"); box.SelectAll();
         var dialog = new ContentDialog
         {
-            Title = "Gerät umbenennen", PrimaryButtonText = "Speichern", CloseButtonText = "Abbrechen", DefaultButton = ContentDialogButton.Primary,
-            Content = new StackPanel { Spacing = 8, MinWidth = 340, Children = { box, new TextBlock { Text = "Leer lassen, um den erkannten Namen zu verwenden.", Style = (Style)Application.Current.Resources["SecondaryCaption"] } } }
+            Title = L("Rename Device"), PrimaryButtonText = L("Save"), CloseButtonText = L("Cancel"), DefaultButton = ContentDialogButton.Primary,
+            Content = new StackPanel { Spacing = 8, MinWidth = 340, Children = { box, new TextBlock { Text = L("Leave empty to use the detected name."), Style = (Style)Application.Current.Resources["SecondaryCaption"] } } }
         };
         if (await Present(dialog) == ContentDialogResult.Primary) Model.Rename(device, box.Text);
     }

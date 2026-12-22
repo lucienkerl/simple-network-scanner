@@ -1,8 +1,8 @@
-<UserControl x:Class="Netzwerkscanner.StartView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Netzwerkscanner">
+<UserControl x:Class="NetworkScanner.StartView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Padding="24">
         <FontIcon Glyph="&#xE968;" FontSize="56" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Margin="0,0,0,12" />
         <TextBlock x:Name="Title" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="520" IsTextSelectionEnabled="True" />
         <TextBlock x:Name="Info" Style="{StaticResource Secondary}" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="380" />
-        <Button x:Name="Go" Content="Netz scannen" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="160" MinHeight="40" Margin="0,16,0,0" />
+        <Button x:Name="Go" Content="{local:Tr Key='Scan Network'}" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="160" MinHeight="40" Margin="0,16,0,0" />
     </StackPanel>
 </UserControl>

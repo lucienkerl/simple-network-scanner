@@ -1,4 +1,4 @@
-<UserControl x:Class="Netzwerkscanner.WatchView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Netzwerkscanner">
+<UserControl x:Class="NetworkScanner.WatchView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
     <UserControl.Resources>
         <CollectionViewSource x:Name="Grouped" IsSourceGrouped="True" />
     </UserControl.Resources>
@@ -10,14 +10,14 @@
                 <TextBlock x:Name="IntroText" Style="{StaticResource Secondary}" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440" />
                 <Border Style="{StaticResource Card}" Margin="0,18,0,0" MinWidth="440">
                     <StackPanel Spacing="4">
-                        <CheckBox x:Name="FindForeign" Content="Auch Geräte mit fremder IP-Adresse finden" />
-                        <TextBlock x:Name="FindForeignHint" Text="Die Vorbereitung dauert dann etwa eine Minute länger." Style="{StaticResource SecondaryCaption}" Margin="28,-4,0,6" />
+                        <CheckBox x:Name="FindForeign" Content="{local:Tr Key='Also find devices with a foreign IP address'}" />
+                        <TextBlock x:Name="FindForeignHint" Text="{local:Tr Key='Preparation then takes about a minute longer.'}" Style="{StaticResource SecondaryCaption}" Margin="28,-4,0,6" />
                         <StackPanel x:Name="ExtraPanel" Spacing="4" Margin="0,0,0,8">
-                            <TextBox x:Name="ExtraRange" Header="Zusätzlich durchsuchen" PlaceholderText="z. B. 192.168.77.0/24" />
-                            <TextBlock Text="Übliche Werksnetze wie 192.168.0.x, 192.168.1.x und 10.0.0.x sind immer dabei." Style="{StaticResource SecondaryCaption}" />
+                            <TextBox x:Name="ExtraRange" Header="{local:Tr Key='Also search'}" PlaceholderText="{local:Tr Key='e.g. 192.168.77.0/24'}" />
+                            <TextBlock Text="{local:Tr Key='Common factory networks such as 192.168.0.x, 192.168.1.x and 10.0.0.x are always included.'}" Style="{StaticResource SecondaryCaption}" />
                         </StackPanel>
-                        <CheckBox x:Name="Listens" Content="Netzwerk mithören" />
-                        <TextBlock Text="Erkennt Geräte schon in dem Moment, in dem sie sich im Netz melden. Windows fragt dafür bei jedem Start nach Administratorrechten." Style="{StaticResource SecondaryCaption}" Margin="28,-4,0,0" />
+                        <CheckBox x:Name="Listens" Content="{local:Tr Key='Listen to the Network'}" />
+                        <TextBlock Text="{local:Tr Key='Detects devices the moment they show up on the network. Windows asks for administrator rights at every start.'}" Style="{StaticResource SecondaryCaption}" Margin="28,-4,0,0" />
                     </StackPanel>
                 </Border>
                 <Button x:Name="StartButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" MinWidth="200" MinHeight="40" Margin="0,18,0,0" />
@@ -38,14 +38,14 @@
                 </Grid.ColumnDefinitions>
                 <Grid VerticalAlignment="Center">
                     <ProgressRing x:Name="Ring" Width="18" Height="18" />
-                    <ProgressBar x:Name="Probe" Width="140" Maximum="1" AutomationProperties.Name="Durchsuchte Werksnetze" />
+                    <ProgressBar x:Name="Probe" Width="140" Maximum="1" AutomationProperties.Name="{local:Tr Key='Factory networks searched'}" />
                     <Ellipse x:Name="Dot" Width="9" Height="9" Fill="{ThemeResource SystemFillColorSuccessBrush}" />
                 </Grid>
                 <TextBlock x:Name="State" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
                 <Button x:Name="EndButton" Grid.Column="2" />
             </Grid>
             <Border Grid.Row="1" Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-            <ListView x:Name="List" Grid.Row="2" SelectionMode="Single" ItemContainerStyle="{StaticResource TableRow}" AutomationProperties.Name="Gefundene Geräte" Padding="0,2,0,8">
+            <ListView x:Name="List" Grid.Row="2" SelectionMode="Single" ItemContainerStyle="{StaticResource TableRow}" AutomationProperties.Name="{local:Tr Key='Devices found'}" Padding="0,2,0,8">
                 <ListView.GroupStyle>
                     <GroupStyle HidesIfEmpty="True">
                         <GroupStyle.HeaderTemplate>
@@ -81,10 +81,10 @@
                                 </StackPanel>
                                 <TextBlock Text="{x:Bind Detail}" Style="{StaticResource SecondaryCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Detail}" />
                             </StackPanel>
-                            <ProgressRing Grid.Column="2" Width="18" Height="18" IsActive="{x:Bind IsBusy}" ToolTipService.ToolTip="Gerät wird untersucht" />
+                            <ProgressRing Grid.Column="2" Width="18" Height="18" IsActive="{x:Bind IsBusy}" ToolTipService.ToolTip="{local:Tr Key='Examining device'}" />
                             <TextBlock Grid.Column="3" Text="{x:Bind Ip}" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Button Content="Kopieren" Click="{x:Bind Copy}" Visibility="{x:Bind HasIp}" />
+                                <Button Content="{local:Tr Key='Copy'}" Click="{x:Bind Copy}" Visibility="{x:Bind HasIp}" />
                                 <Button Content="{x:Bind ActionText}" Click="{x:Bind Act}" Visibility="{x:Bind HasAction}" />
                             </StackPanel>
                         </Grid>

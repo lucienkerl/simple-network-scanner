@@ -1,30 +1,30 @@
-<UserControl x:Class="Netzwerkscanner.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Netzwerkscanner">
+<UserControl x:Class="NetworkScanner.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:NetworkScanner">
     <ScrollViewer>
         <StackPanel Padding="32,24" MaxWidth="980" Spacing="16">
-            <TextBlock Text="Einstellungen" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{local:Tr Key='Settings'}" Style="{StaticResource TitleTextBlockStyle}" />
             <SelectorBar x:Name="Tabs" Margin="-12,0,0,0">
                 <SelectorBarItem Text="Ports" />
-                <SelectorBarItem Text="Standorte" />
-                <SelectorBarItem Text="Verlauf" />
+                <SelectorBarItem Text="{local:Tr Key='Sites'}" />
+                <SelectorBarItem Text="{local:Tr Key='History'}" />
             </SelectorBar>
             <StackPanel x:Name="PortsPage" Spacing="8">
-                <TextBlock Text="Diese Ports prüft jeder Scan" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock Style="{StaticResource Secondary}" Text="Mehrere Ports trennst du mit Komma, Bereiche schreibst du als 9000-9010. Für einen einzelnen Scan genügt das Feld „Zusätzliche Ports“ über der Geräteliste." />
+                <TextBlock Text="{local:Tr Key='Every scan checks these ports'}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Style="{StaticResource Secondary}" Text="{local:Tr Key='Separate multiple ports with commas and write ranges as 9000-9010. For a single scan, use the “Additional Ports” field above the device list.'}" />
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8">
                     <Button x:Name="AddPort">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE710;" FontSize="14" />
-                            <TextBlock Text="Port hinzufügen" />
+                            <TextBlock Text="{local:Tr Key='Add Port'}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ResetPorts" Content="Standard wiederherstellen" />
+                    <Button x:Name="ResetPorts" Content="{local:Tr Key='Restore Defaults'}" />
                 </StackPanel>
                 <StackPanel x:Name="PortRows" Spacing="4" />
             </StackPanel>
             <StackPanel x:Name="SitesPage" Spacing="8" Visibility="Collapsed">
-                <TextBlock Text="Subnet-Router per SSH fragen" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock Style="{StaticResource Secondary}" Text="Durch Tailscale kommen weder MAC-Adressen noch Bonjour-Namen an, der Router vor Ort sieht sie aber. Bei eingeschalteten Standorten meldet sich jeder Scan dort per SSH an, pingt das Netz und liest die Nachbartabelle. Auf dem Router wird nichts installiert oder gespeichert." />
-                <TextBlock Style="{StaticResource Secondary}" Text="Die App benutzt deine SSH-Schlüssel und deine SSH-Konfiguration. Passwörter kann sie nicht eingeben, unbekannte Router lehnt sie ab." />
+                <TextBlock Text="{local:Tr Key='Query subnet routers over SSH'}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Style="{StaticResource Secondary}" Text="{local:Tr Key='MAC addresses and Bonjour names do not get through Tailscale, but the router on site can see them. For each enabled site, every scan signs in there over SSH, pings the network and reads the neighbor table. Nothing is installed or stored on the router.'}" />
+                <TextBlock Style="{StaticResource Secondary}" Text="{local:Tr Key='The app uses your SSH keys and your SSH configuration. It cannot enter passwords, and it rejects unknown routers.'}" />
                 <StackPanel x:Name="SiteRows" Spacing="4" Margin="0,8,0,0" />
             </StackPanel>
             <StackPanel x:Name="HistoryPage" Spacing="8" Visibility="Collapsed">
@@ -32,9 +32,9 @@
                     <Grid>
                         <StackPanel>
                             <TextBlock x:Name="HistoryText" />
-                            <TextBlock Style="{StaticResource SecondaryCaption}" Text="Der Verlauf liegt nur auf diesem PC. Er bestimmt, welche Geräte als neu gelten, und enthält deine eigenen Gerätenamen und Notizen." Margin="0,2,160,0" />
+                            <TextBlock Style="{StaticResource SecondaryCaption}" Text="{local:Tr Key='The history is stored only on this PC. It determines which devices count as new and contains the names and notes you gave to devices.'}" Margin="0,2,160,0" />
                         </StackPanel>
-                        <Button x:Name="ClearHistory" Content="Verlauf löschen" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <Button x:Name="ClearHistory" Content="{local:Tr Key='Delete History'}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
             </StackPanel>

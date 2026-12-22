@@ -10,11 +10,11 @@ public enum AdapterGroup { Pc, Virtual, Vpn }
 
 public sealed record NetworkAdapter(string Id, string Interface, int Index, string Name, string Note, AdapterGroup Group, Cidr Network, IPv4? Address = null, string? Mac = null, IPv4? Router = null, bool IsPrimary = false, bool IsWireless = false)
 {
-    /// Name des Subnet-Routers im Tailnet, Vorschlag für SSH.
+    /// Name of the subnet router in the tailnet, suggestion for SSH.
     public string? RouterName { get; init; }
-    /// Direkt verbunden, ARP und Multicast funktionieren.
+    /// Directly connected, ARP and multicast work.
     public bool IsLocal => Group != AdapterGroup.Vpn;
-    public static string GroupLabel(AdapterGroup g) => g switch { AdapterGroup.Pc => "Dieser PC", AdapterGroup.Virtual => "Virtuelle Maschinen", _ => "Tailscale und VPN" };
+    public static string GroupLabel(AdapterGroup g) => g switch { AdapterGroup.Pc => L("This PC"), AdapterGroup.Virtual => L("Virtual Machines"), _ => L("Tailscale and VPN") };
 }
 
 public static class SystemNetwork
@@ -30,7 +30,7 @@ public static class SystemNetwork
         var routes = Routes();
         Dictionary<Cidr, string>? routerNames = null;
         IPv4? primary = null;
-        // Öffnet nur einen Socket, es wird nichts gesendet.
+        // Only opens a socket, nothing is sent.
         try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp); s.Connect("9.9.9.9", 9); primary = IPv4.From(((System.Net.IPEndPoint)s.LocalEndPoint!).Address); } catch (SocketException) { }
 
         foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
@@ -50,28 +50,28 @@ public static class SystemNetwork
                     foreach (var net in nets)
                     {
                         var router = routerNames?.GetValueOrDefault(net);
-                        result.Add(new($"{n.Id}/{net}", n.Name, index, net.ToString(), !isTailscale ? $"Über VPN ({n.Name})" : router is null ? "Über Tailscale" : $"Über {router}", AdapterGroup.Vpn, net) { RouterName = isTailscale ? router : null });
+                        result.Add(new($"{n.Id}/{net}", n.Name, index, net.ToString(), !isTailscale ? L($"Via VPN ({n.Name})") : router is null ? L("Via Tailscale") : L($"Via {router}"), AdapterGroup.Vpn, net) { RouterName = isTailscale ? router : null });
                     }
                     continue;
                 }
                 var gateway = p.GatewayAddresses.Where(g => g.Address.AddressFamily == AddressFamily.InterNetwork).Select(g => (IPv4?)IPv4.From(g.Address)).FirstOrDefault(g => g is { Raw: not 0 });
                 var network = new Cidr(ip, u.PrefixLength);
-                // Ein „externer“ Hyper-V-Switch trägt die echte LAN-Adresse des PCs und hat dann ein Gateway.
+                // An "external" Hyper-V switch carries the real LAN address of the PC and then has a gateway.
                 var isVirtual = gateway is null && VirtualWords.Any(w => n.Description.Contains(w, StringComparison.OrdinalIgnoreCase));
                 var mac = n.GetPhysicalAddress().GetAddressBytes();
-                result.Add(new($"{n.Id}/{network}", n.Name, index, n.Name, ip.IsLinkLocal ? $"{ip}, ohne DHCP" : ip.ToString(), isVirtual ? AdapterGroup.Virtual : AdapterGroup.Pc, network, ip,
+                result.Add(new($"{n.Id}/{network}", n.Name, index, n.Name, ip.IsLinkLocal ? L($"{ip}, no DHCP") : ip.ToString(), isVirtual ? AdapterGroup.Virtual : AdapterGroup.Pc, network, ip,
                     mac.Length == 6 ? Vendors.Format(mac) : null, gateway, ip == primary, n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211));
             }
         }
         if (!result.Any(a => a.IsPrimary) && result.FindIndex(a => a is { Group: AdapterGroup.Pc, Router: not null }) is >= 0 and var i) result[i] = result[i] with { IsPrimary = true };
-        // Aktiver Adapter zuerst, VPN und Link-Local zuletzt.
+        // Active adapter first, VPN and link-local last.
         return [.. result.OrderBy(a => a.IsPrimary ? 0 : a.Network.Base.IsLinkLocal ? 4 : a.Group == AdapterGroup.Pc ? 1 : a.Group == AdapterGroup.Virtual ? 2 : 3)];
     }
 
-    /// MAC-Adressen aller Schnittstellen dieses PCs, auch der inaktiven.
+    /// MAC addresses of all interfaces of this PC, including inactive ones.
     internal static HashSet<string> OwnMacs() => [.. NetworkInterface.GetAllNetworkInterfaces().Select(n => n.GetPhysicalAddress().GetAddressBytes()).Where(b => b.Length == 6).Select(b => Vendors.Format(b))];
 
-    /// Namen der Subnet-Router aus der Tailscale-App, sofern installiert.
+    /// Names of the subnet routers from the Tailscale app, if installed.
     static Dictionary<Cidr, string> TailscaleRouters()
     {
         Dictionary<Cidr, string> result = [];
@@ -93,7 +93,7 @@ public static class SystemNetwork
         return result;
     }
 
-    // MARK: Routing- und Nachbartabelle
+    // MARK: Routing and neighbor table
 
     [DllImport("iphlpapi.dll")] static extern int GetIpForwardTable2(ushort family, out nint table);
     [DllImport("iphlpapi.dll")] static extern int GetIpNetTable2(ushort family, out nint table);
@@ -116,7 +116,7 @@ public static class SystemNetwork
 
     internal readonly record struct Neighbor(IPv4 Ip, string Mac, int Index);
 
-    /// Zustände 0 und 1 sind unbeantwortet, 6 steht für feste Einträge wie Multicast.
+    /// States 0 and 1 are unanswered, 6 stands for permanent entries such as multicast.
     internal static List<Neighbor> ArpTable() =>
         [.. Rows(() => GetIpNetTable2(2, out var t) == 0 ? t : 0, 88)
             .Where(r => BitConverter.ToInt32(r, 72) == 6 && BitConverter.ToInt32(r, 76) is >= 2 and <= 5 && r.AsSpan(40, 6).ContainsAnyExcept((byte)0) && (r[40] & 1) == 0)
@@ -124,8 +124,8 @@ public static class SystemNetwork
 
     internal static string? MacOf(IPv4 ip) => ArpTable().Where(n => n.Ip == ip).Select(n => n.Mac).FirstOrDefault();
 
-    /// Fragt per ARP, wer die Adresse benutzt. Klappt auch für Adressen außerhalb des eigenen Netzes und braucht keine Administratorrechte.
-    /// Blockiert ohne Antwort gut drei Sekunden.
+    /// Asks via ARP who uses the address. Also works for addresses outside the local network and needs no administrator rights.
+    /// Blocks for a good three seconds without an answer.
     static string? Resolve(IPv4 ip, int nic)
     {
         var row = new byte[88];
@@ -133,7 +133,7 @@ public static class SystemNetwork
         return ResolveIpNetEntry2(row, 0) == 0 && BitConverter.ToInt32(row, 72) == 6 && (row[40] & 1) == 0 && row.AsSpan(40, 6).ContainsAnyExcept((byte)0) ? Vendors.Format(row.AsSpan(40, 6)) : null;
     }
 
-    /// `hit` läuft auf vielen Threads. `perSecond` verteilt die Anfragen: ARP-Rundrufe im Schwall gehen im WLAN zum Teil verloren.
+    /// `hit` runs on many threads. `perSecond` spreads the requests: ARP broadcasts sent in a burst are partly lost on Wi-Fi.
     internal static void ResolveAll(IReadOnlyList<(IPv4 Ip, int Nic)> targets, int parallel, int perSecond, CancellationToken cancel, Action<IPv4, string> hit, Action<int>? progress = null)
     {
         int next = -1, done = 0; var clock = Stopwatch.StartNew();
@@ -152,7 +152,7 @@ public static class SystemNetwork
         threads.ForEach(t => t.Join());
     }
 
-    /// Pingt alle Adressen einmal, viele gleichzeitig. `perSecond` verteilt sie wie bei `ResolveAll`, denn auch ein Ping beginnt lokal mit einem ARP-Rundruf.
+    /// Pings all addresses once, many at a time. `perSecond` spreads them as in `ResolveAll`, because a local ping also starts with an ARP broadcast.
     internal static async Task PingAll(IReadOnlyCollection<IPv4> targets, int timeout, int parallel, CancellationToken cancel, Action<IPv4, double> answered, Action? step = null, int perSecond = 0)
     {
         var clock = Stopwatch.StartNew(); var index = -1;

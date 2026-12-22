@@ -10,11 +10,11 @@ sealed class DnsName(IEnumerable<string> labels) : IEquatable<DnsName>
     public bool Equals(DnsName? o) => o is not null && Labels.SequenceEqual(o.Labels, StringComparer.OrdinalIgnoreCase);
     public override bool Equals(object? o) => Equals(o as DnsName);
     public override int GetHashCode() => Labels.Aggregate(0, (h, l) => HashCode.Combine(h, StringComparer.OrdinalIgnoreCase.GetHashCode(l)));
-    /// "_wled._tcp" aus "Regal._wled._tcp.local"
+    /// "_wled._tcp" from "Shelf._wled._tcp.local"
     public string? Service { get { var i = Array.FindLastIndex(Labels, l => l is "_tcp" or "_udp"); return i > 0 ? Labels[i - 1] + "." + Labels[i] : null; } }
 }
 
-/// Je nach Typ ist genau eines der Felder gesetzt.
+/// Depending on the type, exactly one of the fields is set.
 sealed record DnsRecord(DnsName Name, IPv4? A = null, DnsName? Ptr = null, DnsName? Srv = null, Dictionary<string, string>? Txt = null);
 
 static class DnsMessage

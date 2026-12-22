@@ -1,20 +1,20 @@
 using Microsoft.UI.Dispatching;
 
-namespace Netzwerkscanner;
+namespace NetworkScanner;
 
 public enum WatchPhase { Idle, Authorizing, Preparing, Watching }
 
-/// Ein Durchgang des Einsteck-Modus oder der Suche nach fremden IP-Adressen. Läuft nur, solange die Seite offen ist.
+/// One run of the Newly Connected mode or of the search for foreign IP addresses. Runs only while the page is open.
 public sealed class WatchModel(WatchMode mode, AppModel app)
 {
-    /// Vergisst man das Stoppen, endet die Beobachtung von selbst.
+    /// If you forget to stop it, watching ends on its own.
     static readonly TimeSpan Limit = TimeSpan.FromMinutes(15);
 
     public WatchMode Mode => mode;
     public WatchPhase Phase { get; private set; }
     public IReadOnlyList<WatchItem> Items { get; private set; } = [];
     readonly Dictionary<string, Device> devices = [];
-    /// Schon in einem früheren Scan gesehen, mit Datum.
+    /// Already seen in an earlier scan, with date.
     public Dictionary<string, DateTime> Known { get; } = [];
     public HashSet<string> Identifying { get; } = [];
     public int KnownCount { get; private set; }
@@ -31,21 +31,21 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
     public bool IsRunning => Phase != WatchPhase.Idle;
     public List<NetworkAdapter> Candidates => [.. app.Adapters.Where(a => app.SelectedAdapters.Contains(a.Id) && a.Group == AdapterGroup.Pc)];
 
-    /// Unbekannte Geräte zuerst, darin die neuesten oben.
+    /// Unknown devices first, the newest of them on top.
     public List<WatchItem> Sorted => [.. Items.OrderBy(i => i.Reason == WatchReason.Returned || i.LocalIp is not null ? 2 : Known.ContainsKey(i.Mac) || IsUncertain(i) ? 1 : 0).ThenByDescending(i => i.FirstSeen).ThenBy(i => i.Mac)];
-    /// Fremde Adresse ohne Anmeldung im Netz: vielleicht schon länger da.
+    /// Foreign address without joining the network: may have been there for longer.
     public bool IsUncertain(WatchItem i) => mode == WatchMode.PlugIn && i.IsForeign && !i.HasAnnounced;
 
     public async void Start(bool foreign, bool listens, string extraText = "")
     {
         if (IsRunning || app.IsScanning) return;
         var adapters = Candidates;
-        if (adapters.Count == 0) { app.Fail("Wähle oben einen Netzwerkadapter dieses PCs aus. Hinter Tailscale lassen sich angeschlossene Geräte nicht beobachten.", "Kein passender Adapter"); return; }
+        if (adapters.Count == 0) { app.Fail(L("Choose one of this PC’s network adapters above. Devices being connected cannot be watched behind Tailscale."), L("No Suitable Adapter")); return; }
         var extra = new IntervalSet();
         if (!string.IsNullOrWhiteSpace(extraText))
         {
             try { extra = InputParser.Addresses(extraText); } catch (InputError e) { app.Fail(e.Message); return; }
-            if (extra.Count > 4096) { app.Fail("Zusätzlich sind höchstens 4.096 Adressen möglich."); return; }
+            if (extra.Count > 4096) { app.Fail(L("At most 4,096 additional addresses are possible.")); return; }
         }
         var id = ++run;
         Items = []; devices.Clear(); Known.Clear(); Identifying.Clear(); attempts.Clear(); Selection = null; Probing = null; End = null; Adapter = adapters[0];
@@ -58,7 +58,7 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
             {
                 if (id != run) return;
                 Phase = WatchPhase.Idle; app.Notify();
-                if (!e.IsCancelled) app.Fail(e.Message, "Mithören nicht möglich");
+                if (!e.IsCancelled) app.Fail(e.Message, L("Cannot Listen"));
                 return;
             }
             if (id != run) { listener.Dispose(); return; }
@@ -67,12 +67,12 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
         Phase = WatchPhase.Preparing; HasRun = true; End = DateTime.Now + Limit; app.Notify();
         var watcher = new Watcher(mode, adapters, foreign, listener, extra, [.. app.ForeignMacs], stop.Token, e => app.Post(() => Handle(e, id)));
         try { await Task.Run(watcher.Run); }
-        catch (Exception e) { App.Log(e); if (id == run) app.Fail(e.Message, "Beobachtung fehlgeschlagen"); }
+        catch (Exception e) { App.Log(e); if (id == run) app.Fail(e.Message, L("Watching Failed")); }
         listener?.Dispose();
         if (id != run) return;
         var timedOut = stop.IsCancellationRequested;
         Stop();
-        if (timedOut) app.Show("Nach 15 Minuten automatisch beendet");
+        if (timedOut) app.Show(L("Ended automatically after 15 minutes"));
     }
 
     public void Stop()
@@ -91,7 +91,7 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
         {
             case WatchEvent.Ready r: if (mode == WatchMode.PlugIn || Phase != WatchPhase.Watching) { KnownCount = r.Known; Phase = WatchPhase.Watching; } break;
             case WatchEvent.Probing p: Probing = p.Value; if (mode == WatchMode.Foreign) Phase = WatchPhase.Watching; break;
-            case WatchEvent.Failed f: Stop(); app.Fail(f.Text, "Mithören beendet"); break;
+            case WatchEvent.Failed f: Stop(); app.Fail(f.Text, L("Listening Ended")); break;
             case WatchEvent.Changed c:
                 Items = c.Items;
                 app.ForeignMacs.UnionWith(c.Items.Where(i => i.IsForeign).Select(i => i.Mac));
@@ -102,12 +102,12 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
         app.Notify();
     }
 
-    /// Untersucht nur dieses eine Gerät mit denselben Mitteln wie ein normaler Scan.
+    /// Examines only this one device with the same means as a normal scan.
     async void Identify(string mac, IPv4 ip, int id)
     {
         bool Current() => run == id && attempts.TryGetValue(mac, out var a) && a.Ip == ip;
         var addresses = new IntervalSet(new Interval(ip.Raw, ip.Raw)); var stop = cancel?.Token ?? default;
-        // Direkt nach dem Einschalten laufen die Dienste oft noch nicht, deshalb bis zu drei Versuche.
+        // Services are often not running yet right after power-on, hence up to three attempts.
         for (var attempt = 0; attempt < 3; attempt++)
         {
             Identifying.Add(mac); app.Notify();
@@ -136,6 +136,6 @@ public sealed class WatchModel(WatchMode mode, AppModel app)
     {
         if (DeviceFor(item.Mac) is { } d && app.Name(d) is var name && (name != Device.UnknownKind || item.HostName is null)) return name;
         var old = app.History.Known(item.Mac);
-        return old?.CustomName ?? old?.FoundName ?? item.HostName ?? (item.Vendor is { } v ? $"{v}-Gerät" : Device.UnknownKind);
+        return old?.CustomName ?? old?.FoundName ?? item.HostName ?? (item.Vendor is { } v ? L($"{v} device") : Device.UnknownKind);
     }
 }

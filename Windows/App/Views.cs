@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
-namespace Netzwerkscanner;
+namespace NetworkScanner;
 
 static class Look
 {
@@ -19,8 +19,8 @@ public sealed partial class StartView : UserControl
     public void Refresh()
     {
         var has = Model.RangeText.Trim().Length > 0;
-        Title.Text = has ? Model.RangeText : "Kein Netz gefunden";
-        Info.Text = has ? $"Vorbelegt über {Model.AdapterLabel}. Adapter und Bereich kannst du oben ändern." : "Verbinde den PC mit einem Netzwerk.";
+        Title.Text = has ? Model.RangeText : L("No Network Found");
+        Info.Text = has ? L($"Suggested from {Model.AdapterLabel}. You can change the adapter and range above.") : L("Connect the PC to a network.");
         Go.IsEnabled = has;
     }
 }
@@ -41,7 +41,8 @@ public sealed partial class DeviceList : UserControl
 
     public void Setup()
     {
-        Header.Setup(columns, ["Name", "IP-Adresse", "Hersteller", "MAC-Adresse", "Dienste"], i => { Model.SortDescending = Model.SortColumn == i && !Model.SortDescending; Model.SortColumn = i; Model.Notify(); });
+        Combine.ItemsSource = new[] { L("Match Any"), L("Match All") }; Combine.SelectedIndex = 0;
+        Header.Setup(columns, ["Name", L("IP Address"), L("Vendor"), L("MAC Address"), L("Services")], i => { Model.SortDescending = Model.SortColumn == i && !Model.SortDescending; Model.SortColumn = i; Model.Notify(); });
         List.ItemsSource = flat;
         List.SelectionChanged += (_, _) => { if (isSyncing) return; Model.Selection = [.. List.SelectedItems.OfType<Row>().Select(r => r.Device.Ip)]; Model.Notify(); };
         List.DoubleTapped += (_, e) => { if ((e.OriginalSource as FrameworkElement)?.DataContext is Row r) Model.Open(r.Device); };
@@ -73,15 +74,15 @@ public sealed partial class DeviceList : UserControl
     {
         menu.Items.Clear();
         if (Selected is not { Count: > 0 } list) { menu.Hide(); return; }
-        menu.Add(list.Count == 1 ? "IP-Adresse kopieren" : $"{list.Count} IP-Adressen kopieren", "\uE8C8", () => CopyIps(list), keys: "Strg+C");
+        menu.Add(list.Count == 1 ? L("Copy IP Address") : L($"Copy {list.Count} IP Addresses"), "\uE8C8", () => CopyIps(list), keys: L("Ctrl+C"));
         if (list is not [var d]) return;
-        if (d.Mac is { } mac) menu.Add("MAC-Adresse kopieren", null, () => Model.Copy(mac));
+        if (d.Mac is { } mac) menu.Add(L("Copy MAC Address"), null, () => Model.Copy(mac));
         if (d.PrimaryPort is not null) menu.Items.Add(new MenuFlyoutSeparator());
-        foreach (var p in d.Ports.Where(p => p.OpenWith != OpenWith.None)) menu.Add($"{p.Service} öffnen (Port {p.Number})", p == d.PrimaryPort ? "\uE8A7" : null, () => Model.Open(d, p), keys: p == d.PrimaryPort ? "Eingabe" : null);
+        foreach (var p in d.Ports.Where(p => p.OpenWith != OpenWith.None)) menu.Add(L($"Open {p.Service} (Port {p.Number})"), p == d.PrimaryPort ? "\uE8A7" : null, () => Model.Open(d, p), keys: p == d.PrimaryPort ? L("Enter") : null);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Add("Umbenennen", "\uE8AC", () => Rename(d), !Model.IsScanning, "F2");
-        menu.Add("Alle Ports prüfen", "\uE773", () => Model.Sweep(d), !Model.IsScanning && Model.SweepProgress(d) is null);
-        menu.Add("Aufwecken (Wake-on-LAN)", "\uE7E8", () => Model.Wake([(Model.Name(d), d.Mac, d.Ip)]), Model.CanWake(d.Mac, d.Ip));
+        menu.Add(L("Rename"), "\uE8AC", () => Rename(d), !Model.IsScanning, "F2");
+        menu.Add(L("Check All Ports"), "\uE773", () => Model.Sweep(d), !Model.IsScanning && Model.SweepProgress(d) is null);
+        menu.Add(L("Wake Up (Wake-on-LAN)"), "\uE7E8", () => Model.Wake([(Model.Name(d), d.Mac, d.Ip)]), Model.CanWake(d.Mac, d.Ip));
     }
 
     void BuildServices()
@@ -93,10 +94,10 @@ public sealed partial class DeviceList : UserControl
             var count = new TextBlock { Text = s.Count.ToString(), Style = Look.Style("SecondaryCaption"), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(count, 1);
             line.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = s.Name }, new TextBlock { Text = s.Ports, Style = Look.Style("SecondaryCaption"), VerticalAlignment = VerticalAlignment.Center } } }); line.Children.Add(count);
             var box = new CheckBox { Content = line, IsChecked = Model.Filters.Contains(s.Name), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(box, $"{s.Name}, {s.Count} Geräte"); box.Click += (_, _) => Model.ToggleFilter(s.Name);
+            AutomationProperties.SetName(box, $"{s.Name}, " + L($"{s.Count} devices")); box.Click += (_, _) => Model.ToggleFilter(s.Name);
             ServiceList.Children.Add(box);
         }
-        if (ServiceList.Children.Count == 0) ServiceList.Children.Add(new TextBlock { Text = "Noch keine offenen Ports gefunden", Style = Look.Style("Secondary") });
+        if (ServiceList.Children.Count == 0) ServiceList.Children.Add(new TextBlock { Text = L("No open ports found yet"), Style = Look.Style("Secondary") });
     }
 
     public void Refresh()
@@ -110,12 +111,12 @@ public sealed partial class DeviceList : UserControl
         foreach (var i in items) { if (!rows.TryGetValue(i.Device.Ip, out var row)) rows[i.Device.Ip] = row = new(columns); row.Item = i; wanted.Add(row); }
         isSyncing = true;
         List<Row> fresh = [.. wanted.Where(r => r.Item.IsNew)], known = [.. wanted.Where(r => !r.Item.IsNew)];
-        // Mit neuen Geräten gliedert sich die Liste in zwei Gruppen, sonst bleibt sie flach.
+        // With new devices the list is split into two groups, otherwise it stays flat.
         var state = fresh.Count == 0 ? "" : string.Join(',', wanted.Select(r => r.Ip + (r.Item.IsNew ? "*" : "")));
         if (state.Length == 0) { if (groupState.Length > 0) { Grouped.Source = null; List.ItemsSource = flat; } Lists.Sync(flat, wanted); }
         else if (state != groupState)
         {
-            Grouped.Source = new List<Group<Row>> { new($"Neu seit dem letzten Scan: {fresh.Count}", fresh), new($"Bereits bekannt: {known.Count}", known) }.Where(g => g.Count > 0).ToList();
+            Grouped.Source = new List<Group<Row>> { new(L($"New since last scan: {fresh.Count}"), fresh), new(L($"Already known: {known.Count}"), known) }.Where(g => g.Count > 0).ToList();
             List.ItemsSource = Grouped.View; flat.Clear();
         }
         groupState = state;
@@ -128,17 +129,17 @@ public sealed partial class DeviceList : UserControl
         isSyncing = false;
 
         NewBar.IsOpen = fresh.Count > 0; NewBar.Visibility = Look.When(fresh.Count > 0);
-        NewBar.Title = fresh.Count == 1 ? "1 neues Gerät" : $"{fresh.Count} neue Geräte"; NewBar.Message = Model.Baseline is { } b ? $"Verglichen mit {b:g}" : "";
-        CopyNew.Content = fresh.Count == 1 ? "IP-Adresse kopieren" : "IP-Adressen kopieren";
+        NewBar.Title = fresh.Count == 1 ? L("1 new device") : L($"{fresh.Count} new devices"); NewBar.Message = Model.Baseline is { } b ? L($"Compared with {b:g}") : "";
+        CopyNew.Content = fresh.Count == 1 ? L("Copy IP Address") : L("Copy IP Addresses");
 
         Empty.Visibility = Look.When(items.Count == 0); Header.Visibility = Look.When(items.Count > 0);
         if (items.Count > 0) return;
         void Say(string glyph, string title, string text, string? button = null, Action? action = null) { EmptyIcon.Glyph = glyph; EmptyTitle.Text = title; EmptyText.Text = text; EmptyButton.Visibility = Look.When(button is not null); EmptyButton.Content = button; emptyAction = action; }
-        if (Model.IsScanning) Say("\uE968", "Suche läuft", "Geräte erscheinen, sobald sie antworten.");
-        else if (Model.UnscannedPorts is [var port, ..]) Say("\uE9CE", $"Port {port} wurde nicht gescannt", "Der letzte Scan hat diesen Port nicht geprüft.", $"Mit Port {port} erneut scannen", Model.ScanMissingPorts);
-        else if (Model.Devices.Count == 0) Say("\uF384", "Keine Geräte gefunden", "In diesem Bereich hat nichts geantwortet.");
-        else if (Model.Page == Page.New && Model.Filters.Count == 0 && Model.Query.Length == 0) Say("\uE734", "Keine neuen Geräte", Model.Baseline is null ? "Das war der erste Scan dieses Netzes. Ab dem nächsten Scan erscheinen hier neue Geräte." : "Seit dem letzten Scan ist nichts dazugekommen.");
-        else Say("\uE71C", "Keine passenden Geräte", "Ändere den Filter oder die Suche.");
+        if (Model.IsScanning) Say("\uE968", L("Searching"), L("Devices appear as soon as they respond."));
+        else if (Model.UnscannedPorts is [var port, ..]) Say("\uE9CE", L($"Port {port} Was Not Scanned"), L("The last scan did not check this port."), L($"Scan Again with Port {port}"), Model.ScanMissingPorts);
+        else if (Model.Devices.Count == 0) Say("\uF384", L("No Devices Found"), L("Nothing responded in this range."));
+        else if (Model.Page == Page.New && Model.Filters.Count == 0 && Model.Query.Length == 0) Say("\uE734", L("No New Devices"), Model.Baseline is null ? L("This was the first scan of this network. New devices will appear here from the next scan on.") : L("Nothing has been added since the last scan."));
+        else Say("\uE71C", L("No Matching Devices"), L("Change the filter or the search."));
     }
 
     void RefreshFilter(int count)
@@ -151,12 +152,12 @@ public sealed partial class DeviceList : UserControl
             {
                 var title = ushort.TryParse(f, out _) ? $"Port {f}" : f;
                 var chip = new Button { Style = Look.Style("AccentButtonStyle"), CornerRadius = new(16), Padding = new(12, 4, 10, 5), Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = title }, new FontIcon { Glyph = "\uE711", FontSize = 10 } } } };
-                AutomationProperties.SetName(chip, $"Filter {title} entfernen"); chip.Click += (_, _) => Model.ToggleFilter(f);
+                AutomationProperties.SetName(chip, L($"Remove filter {title}")); chip.Click += (_, _) => Model.ToggleFilter(f);
                 Chips.Children.Add(chip);
             }
         }
         Combine.Visibility = Look.When(Model.Filters.Count > 1); ClearFilters.Visibility = Look.When(Model.Filters.Count > 0);
-        FilterInfo.Text = Model.Filters.Count == 0 ? "Zeigt nur Geräte, die ein bestimmtes Protokoll sprechen" : $"{count} von {Model.Devices.Count} Geräten";
+        FilterInfo.Text = Model.Filters.Count == 0 ? L("Show only devices that use a certain protocol") : L($"{count} of {Model.Devices.Count} devices");
     }
 }
 
@@ -169,7 +170,7 @@ public sealed partial class MissingList : UserControl
     public MissingList() => InitializeComponent();
     public void Setup()
     {
-        Header.Setup(columns, ["Name", "Letzte IP-Adresse", "Hersteller", "MAC-Adresse", "Zuletzt gesehen"], i => { descending = sortColumn == i && !descending; sortColumn = i; Refresh(); });
+        Header.Setup(columns, ["Name", L("Last IP Address"), L("Vendor"), L("MAC Address"), L("Last Seen")], i => { descending = sortColumn == i && !descending; sortColumn = i; Refresh(); });
         List.SelectionChanged += (_, _) => RefreshButton();
         WakeButton.Click += (_, _) => Wake();
         Lists.SelectOnRightClick(List);
@@ -178,10 +179,10 @@ public sealed partial class MissingList : UserControl
         {
             menu.Items.Clear(); var chosen = Chosen;
             if (chosen.Count == 0) { menu.Hide(); return; }
-            menu.Add("Aufwecken (Wake-on-LAN)", "\uE7E8", Wake, chosen.Any(m => Model.CanWake(m.Mac, m.Ip)));
-            menu.Add("MAC-Adresse kopieren", "\uE8C8", () => Model.Copy(string.Join("\r\n", chosen.Select(m => m.Mac).OfType<string>())), chosen.Any(m => m.Mac is not null));
+            menu.Add(L("Wake Up (Wake-on-LAN)"), "\uE7E8", Wake, chosen.Any(m => Model.CanWake(m.Mac, m.Ip)));
+            menu.Add(L("Copy MAC Address"), "\uE8C8", () => Model.Copy(string.Join("\r\n", chosen.Select(m => m.Mac).OfType<string>())), chosen.Any(m => m.Mac is not null));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Add("Aus dem Verlauf entfernen", "\uE74D", () => Model.Forget(chosen));
+            menu.Add(L("Remove from History"), "\uE74D", () => Model.Forget(chosen));
         };
     }
     List<ScanHistory.Missing> Chosen => [.. List.SelectedItems.OfType<MissingRow>().Select(r => r.Item)];
@@ -203,8 +204,8 @@ public sealed partial class MissingList : UserControl
         }
         RefreshButton();
         Empty.Visibility = Look.When(items.Count == 0); EmptyIcon.Glyph = Model.IsScanning ? "\uE968" : "\uE73E";
-        EmptyTitle.Text = Model.IsScanning ? "Suche läuft" : "Alle bekannten Geräte haben geantwortet";
-        EmptyText.Text = Model.IsScanning ? "Fehlende Geräte erscheinen nach dem Scan." : "Geräte aus früheren Scans dieses Bereichs erscheinen hier, sobald sie fehlen.";
+        EmptyTitle.Text = Model.IsScanning ? L("Searching") : L("All Known Devices Responded");
+        EmptyText.Text = Model.IsScanning ? L("Missing devices appear after the scan.") : L("Devices from earlier scans of this range appear here when they are missing.");
     }
 }
 
@@ -233,17 +234,17 @@ public sealed partial class DevicePane : UserControl
         RenameButton.IsEnabled = !Model.IsScanning && known is not null;
         var progress = Model.SweepProgress(d);
         SweepRunning.Visibility = Look.When(progress is not null); SweepIdle.Visibility = Look.When(progress is null); SweepButton.IsEnabled = !Model.IsScanning;
-        if (progress is { } p) { SweepBar.Value = p; SweepText.Text = $"Prüfe alle Ports, {p:P0}"; }
+        if (progress is { } p) { SweepBar.Value = p; SweepText.Text = L($"Checking all ports, {p:P0}"); }
         if (noteKey != d.Network + d.Key) { noteKey = ""; Note.Text = known?.Note ?? ""; noteKey = d.Network + d.Key; }
         Note.Visibility = Look.When(known is not null);
 
-        // Der Rest ändert sich selten. Neu aufbauen nur bei neuem Inhalt, sonst ginge eine Textauswahl verloren.
+        // The rest rarely changes. Rebuild only for new content, otherwise a text selection would be lost.
         var state = $"{name}{d.Ip}{d.Kind}{d.Mac}{d.Vendor}{d.Model}{d.Firmware}{d.Latency}{d.FullPortScan}{d.Adapter}{known?.FirstSeen}{string.Join('|', d.Evidence)}{string.Join('|', d.Ports)}{Model.HasSite(d)}";
         if (state == shownState) return;
         shownState = state;
         Icon.Glyph = Glyph.For(d); DeviceName.Text = name; Kind.Text = d.Kind; Ip.Text = d.Ip.ToString();
         OpenButton.Visibility = Look.When(d.PrimaryPort is not null); OpenColumn.Width = d.PrimaryPort is null ? new(0) : new(1, GridUnitType.Star);
-        OpenButton.Content = d.PrimaryPort is not { } main ? "" : main.OpenWith.IsWeb() ? "Weboberfläche" : $"{main.Service} öffnen";
+        OpenButton.Content = d.PrimaryPort is not { } main ? "" : main.OpenWith.IsWeb() ? L("Web Interface") : L($"Open {main.Service}");
 
         Evidence.Children.Clear();
         foreach (var text in d.Evidence)
@@ -253,7 +254,7 @@ public sealed partial class DevicePane : UserControl
             line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 12, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 4, 0, 0), Foreground = (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"] }); line.Children.Add(t);
             Evidence.Children.Add(line);
         }
-        if (d.Evidence.Count == 0) Evidence.Children.Add(new TextBlock { Text = "Wird noch untersucht", Style = Look.Style("Secondary") });
+        if (d.Evidence.Count == 0) Evidence.Children.Add(new TextBlock { Text = L("Still being examined"), Style = Look.Style("Secondary") });
 
         Ports.Children.Clear();
         foreach (var port in d.Ports)
@@ -265,18 +266,18 @@ public sealed partial class DevicePane : UserControl
             if (port.OpenWith != OpenWith.None)
             {
                 var open = new Button { Style = Look.Style("IconButton"), Content = new FontIcon { Glyph = "\uE8A7", FontSize = 14 } }; Grid.SetColumn(open, 2);
-                ToolTipService.SetToolTip(open, $"{port.Service} öffnen"); AutomationProperties.SetName(open, $"{port.Service} auf Port {port.Number} öffnen"); open.Click += (_, _) => Model.Open(d, port);
+                ToolTipService.SetToolTip(open, L($"Open {port.Service}")); AutomationProperties.SetName(open, L($"Open {port.Service} on port {port.Number}")); open.Click += (_, _) => Model.Open(d, port);
                 line.Children.Add(open);
             }
             Ports.Children.Add(line);
         }
-        if (d.Ports.Count == 0) Ports.Children.Add(new TextBlock { Text = d.FullPortScan is null ? "Keiner der geprüften Ports ist offen" : "Kein Port ist offen", Style = Look.Style("Secondary") });
-        SweepDate.Text = d.FullPortScan is { } date ? $"Alle Ports geprüft um {date:t}" : ""; SweepDate.Visibility = Look.When(d.FullPortScan is not null);
+        if (d.Ports.Count == 0) Ports.Children.Add(new TextBlock { Text = d.FullPortScan is null ? L("None of the checked ports is open") : L("No open ports"), Style = Look.Style("Secondary") });
+        SweepDate.Text = d.FullPortScan is { } date ? L($"All ports checked at {date:t}") : ""; SweepDate.Visibility = Look.When(d.FullPortScan is not null);
 
-        ProductFacts.Children.Clear(); Fact(ProductFacts, "Modell", d.Model); Fact(ProductFacts, "Firmware", d.Firmware); Product.Visibility = Look.When(ProductFacts.Children.Count > 0);
+        ProductFacts.Children.Clear(); Fact(ProductFacts, L("Model"), d.Model); Fact(ProductFacts, "Firmware", d.Firmware); Product.Visibility = Look.When(ProductFacts.Children.Count > 0);
         Facts.Children.Clear();
-        Fact(Facts, "MAC", d.Mac ?? "Nicht sichtbar"); Fact(Facts, "Hersteller", d.Vendor ?? (d.IsRandomMac ? "Private Adresse" : "Unbekannt")); Fact(Facts, "Adapter", d.Adapter);
-        Fact(Facts, "Antwortzeit", d.Latency is { } l ? (l * 1000).ToString(l < 0.01 ? "0.0" : "0") + " ms" : null); Fact(Facts, "Zuerst gesehen", known?.FirstSeen.ToString("g"));
+        Fact(Facts, "MAC", d.Mac ?? L("Not visible")); Fact(Facts, L("Vendor"), d.Vendor ?? (d.IsRandomMac ? L("Private address") : L("Unknown"))); Fact(Facts, "Adapter", d.Adapter);
+        Fact(Facts, L("Response Time"), d.Latency is { } l ? (l * 1000).ToString(l < 0.01 ? "0.0" : "0") + " ms" : null); Fact(Facts, L("First Seen"), known?.FirstSeen.ToString("g"));
         AskRouter.Visibility = Look.When(d.Mac is null && d.IsRouted && !Model.HasSite(d));
     }
 

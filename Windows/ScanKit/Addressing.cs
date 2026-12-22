@@ -19,7 +19,7 @@ public readonly record struct IPv4(uint Raw) : IComparable<IPv4>
         }
         return new IPv4(value);
     }
-    /// Nur für feste Werte im Quelltext und in Tests.
+    /// Only for fixed values in the source code and in tests.
     public static IPv4 Of(string text) => Parse(text) ?? throw new FormatException(text);
     public static IPv4 From(ReadOnlySpan<byte> b) => new((uint)b[0] << 24 | (uint)b[1] << 16 | (uint)b[2] << 8 | b[3]);
     public static IPv4 From(System.Net.IPAddress a) => From(a.MapToIPv4().GetAddressBytes());
@@ -29,7 +29,7 @@ public readonly record struct IPv4(uint Raw) : IComparable<IPv4>
     public override string ToString() => $"{Raw >> 24}.{Raw >> 16 & 255}.{Raw >> 8 & 255}.{Raw & 255}";
     public int CompareTo(IPv4 other) => Raw.CompareTo(other.Raw);
 
-    /// RFC 1918, Link-Local und der Tailscale-Bereich 100.64/10.
+    /// RFC 1918, link-local and the Tailscale range 100.64/10.
     public bool IsPrivate => Raw >> 24 == 10 || Raw >> 20 == 0xAC1 || Raw >> 16 == 0xC0A8 || IsLinkLocal || Raw >> 22 == 0x191;
     public bool IsLinkLocal => Raw >> 16 == 0xA9FE;
 }
@@ -51,7 +51,7 @@ public readonly record struct Cidr
     public override string ToString() => $"{Base}/{Prefix}";
     public bool Contains(IPv4 ip) => (ip.Raw & Mask(Prefix)) == Base.Raw;
     public IPv4 Broadcast => new(Base.Raw | ~Mask(Prefix));
-    /// Nutzbare Adressen, ohne Netz- und Broadcast-Adresse.
+    /// Usable addresses, without network and broadcast address.
     public Interval Hosts => Prefix >= 31 ? new(Base.Raw, Broadcast.Raw) : new(Base.Raw + 1, Broadcast.Raw - 1);
 }
 
@@ -61,7 +61,7 @@ public readonly record struct Interval(uint Low, uint High)
     public bool Contains(uint v) => v >= Low && v <= High;
 }
 
-/// Sortierte, zusammengefasste Zahlenbereiche. Dient für IP-Adressen und Ports.
+/// Sorted, merged number ranges. Used for IP addresses and ports.
 public sealed class IntervalSet : IEquatable<IntervalSet>
 {
     public List<Interval> Ranges { get; }
@@ -100,7 +100,7 @@ public static class InputParser
         List<Interval> ranges = [];
         foreach (var token in Tokens(text))
         {
-            var bad = new InputError($"„{token}“ ist kein gültiger Bereich. Beispiele: 10.0.0.0/24 oder 10.0.1.50-120");
+            var bad = new InputError(L($"“{token}” is not a valid range. Examples: 10.0.0.0/24 or 10.0.1.50-120"));
             if (token.Contains('/'))
             {
                 var p = token.Split('/');
@@ -117,9 +117,9 @@ public static class InputParser
             }
             else ranges.Add(IPv4.Parse(token) is { } ip ? new(ip.Raw, ip.Raw) : throw bad);
         }
-        if (ranges.Count == 0) throw new InputError("Gib einen Bereich ein, z. B. 10.0.0.0/24.");
+        if (ranges.Count == 0) throw new InputError(L("Enter a range, e.g. 10.0.0.0/24."));
         var set = new IntervalSet(ranges);
-        return set.Count <= MaxAddresses ? set : throw new InputError("Der Bereich ist zu groß. Möglich sind höchstens 65.536 Adressen.");
+        return set.Count <= MaxAddresses ? set : throw new InputError(L("The range is too large. At most 65,536 addresses are possible."));
     }
 
     public static IntervalSet Ports(string text)
@@ -128,7 +128,7 @@ public static class InputParser
         foreach (var token in Tokens(text))
         {
             var p = token.Split('-').Select(t => t.Length > 0 && t.All(char.IsAsciiDigit) && uint.TryParse(t, out var n) ? n : 0).ToArray();
-            if (p.Length > 2 || p[0] < 1 || p[^1] > 65_535 || p[0] > p[^1]) throw new InputError($"„{token}“ ist kein gültiger Port. Beispiele: 8006 oder 9000-9010");
+            if (p.Length > 2 || p[0] < 1 || p[^1] > 65_535 || p[0] > p[^1]) throw new InputError(L($"“{token}” is not a valid port. Examples: 8006 or 9000-9010"));
             ranges.Add(new(p[0], p[^1]));
         }
         return new IntervalSet(ranges);

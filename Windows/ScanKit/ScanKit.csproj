@@ -7,6 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\ScanKit\Sources\ScanKit\Resources\oui.tsv" LogicalName="oui.tsv" />
+    <!-- The German texts are shared with the Mac app. -->
+    <EmbeddedResource Include="..\..\ScanKit\Sources\ScanKit\Resources\de.lproj\Localizable.strings" LogicalName="shared.strings" WithCulture="false" />
+    <EmbeddedResource Include="windows.de.strings" LogicalName="windows.strings" WithCulture="false" />
     <EmbeddedResource Include="relay.py" LogicalName="relay.py" />
     <InternalsVisibleTo Include="ScanKit.Tests" />
     <InternalsVisibleTo Include="scancli" />

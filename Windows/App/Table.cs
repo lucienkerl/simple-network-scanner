@@ -6,10 +6,10 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
-namespace Netzwerkscanner;
+namespace NetworkScanner;
 
-/// Spaltenbreiten, von Kopfzeile und Zeilen gemeinsam benutzt. Die letzte Spalte füllt den Rest.
-/// Wird es eng, geben Hersteller und Name Platz ab, dann verschwinden MAC-Adresse und Hersteller.
+/// Column widths shared by header and rows. The last column fills the rest.
+/// When space gets tight, vendor and name give way first, then MAC address and vendor disappear.
 public sealed class Columns(params double[] widths) : INotifyPropertyChanged
 {
     const double Last = 150;
@@ -27,7 +27,7 @@ public sealed class Columns(params double[] widths) : INotifyPropertyChanged
         foreach (var (i, least) in new[] { (2, 100.0), (0, 170.0), (3, 0.0), (2, 0.0) })
         {
             if (missing <= 0) break;
-            // Eine halbe Spalte nützt nichts, dann lieber ganz ausblenden.
+            // Half a column is useless, so hide it completely instead.
             var give = least == 0 ? next[i] : Math.Min(missing, Math.Max(0, next[i] - least)); next[i] -= give; missing -= give;
         }
         if (next.SequenceEqual(shown)) return;
@@ -46,7 +46,7 @@ public static class Glyph
     public static string For(Device? d) => For(d?.Categories.FirstOrDefault(Category.Other) ?? Category.Other);
 }
 
-/// Schmaler Griff zum Ziehen mit passendem Mauszeiger.
+/// Narrow grip for dragging with a matching cursor.
 public sealed partial class Grip : UserControl
 {
     double last;
@@ -62,7 +62,7 @@ public sealed partial class Grip : UserControl
     }
 }
 
-/// Kopfzeile mit Sortierung und ziehbaren Spalten.
+/// Header with sorting and resizable columns.
 public sealed partial class TableHeader : Grid
 {
     FrameworkElement? frame;
@@ -88,7 +88,7 @@ public sealed partial class TableHeader : Grid
             SetColumn(grip, i); Children.Add(grip);
         }
         columns.PropertyChanged += (_, _) => { for (var i = 0; i < titles.Length - 1; i++) { ColumnDefinitions[i].Width = columns.At(i); var on = columns.At(i).Value > 0 ? Visibility.Visible : Visibility.Collapsed; foreach (var c in Children.OfType<FrameworkElement>().Where(c => GetColumn(c) == i)) c.Visibility = on; } };
-        // Die Breite des Rahmens zählt: Die Kopfzeile selbst wächst mit ihren Spalten.
+        // The width of the frame counts: the header itself grows with its columns.
         Loaded += (_, _) =>
         {
             if (frame != null || Parent is not FrameworkElement parent) return;
@@ -102,7 +102,7 @@ public sealed partial class TableHeader : Grid
         {
             var (button, title, arrow) = buttons[i];
             arrow.Glyph = i != column ? "" : descending ? "\uE70D" : "\uE70E";
-            AutomationProperties.SetName(button, title + (i != column ? "" : descending ? ", absteigend sortiert" : ", aufsteigend sortiert"));
+            AutomationProperties.SetName(button, i != column ? title : descending ? L($"{title}, sorted descending") : L($"{title}, sorted ascending"));
         }
     }
 }
@@ -126,8 +126,8 @@ public sealed class Row(Columns columns) : INotifyPropertyChanged
     public Visibility NoteVisible => item.Note is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility NewVisible => item.IsNew ? Visibility.Visible : Visibility.Collapsed;
     public Windows.UI.Text.FontWeight Weight => item.IsNew ? FontWeights.SemiBold : FontWeights.Normal;
-    /// Vorlesetext der Zeile
-    public override string ToString() => string.Join(", ", new[] { item.IsNew ? "Neu" : "", Name, Ip, Kind, Vendor, Services }.Where(t => t.Length > 0));
+    /// Text for screen readers
+    public override string ToString() => string.Join(", ", new[] { item.IsNew ? L("New") : "", Name, Ip, Kind, Vendor, Services }.Where(t => t.Length > 0));
 }
 
 public sealed class Group<T>(string title, IEnumerable<T> items) : ObservableCollection<T>(items) { public string Title => title; public override string ToString() => title; }
@@ -143,12 +143,12 @@ public sealed class MissingRow(Columns columns, ScanHistory.Missing item)
     public string LastSeen => item.LastSeen.ToString("g");
     public string Note => item.Note ?? "";
     public Visibility NoteVisible => item.Note is null ? Visibility.Collapsed : Visibility.Visible;
-    public override string ToString() => $"{Name}, zuletzt {Ip}, {LastSeen}";
+    public override string ToString() => L($"{Name}, last {Ip}, {LastSeen}");
 }
 
 static class Lists
 {
-    /// Gleicht die sichtbare Liste an, ohne sie neu aufzubauen. So bleiben Bildlauf und Tastaturfokus erhalten.
+    /// Updates the visible list without rebuilding it. Scroll position and keyboard focus are kept that way.
     public static bool Sync<T>(ObservableCollection<T> target, IReadOnlyList<T> wanted) where T : class
     {
         var changed = false; var keep = wanted.ToHashSet(ReferenceEqualityComparer.Instance);
@@ -163,7 +163,7 @@ static class Lists
         return changed;
     }
 
-    /// Rechtsklick wählt die Zeile aus, falls sie es noch nicht ist, wie im Explorer.
+    /// A right click selects the row if it is not selected yet, as in Explorer.
     public static void SelectOnRightClick(ListView list) => list.RightTapped += (_, e) =>
     {
         if ((e.OriginalSource as FrameworkElement)?.DataContext is { } item && list.Items.Contains(item) && !list.SelectedItems.Contains(item)) { list.SelectedItems.Clear(); list.SelectedItems.Add(item); }
