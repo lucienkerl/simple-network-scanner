@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-// MARK: Bonjour und UPnP
+// MARK: Bonjour and UPnP
 
 struct BonjourInfo {
     var host: String?
@@ -30,7 +30,7 @@ enum Multicast {
             let elapsed = now() - begin
             if step == 0 || (step == 1 && elapsed > 0.8) || (step == 2 && elapsed > 2) { ask(browse); step += 1 }
             else if (step == 3 && elapsed > 2.6) || (step == 4 && elapsed > 3.4) {
-                // Fehlende Details gezielt nachfragen.
+                // Ask specifically for missing details.
                 ask(instances.keys.filter { targets[$0] == nil }.flatMap { [($0, DNSMessage.srv), ($0, DNSMessage.txt)] })
                 ask(Set(targets.values).filter { hosts[$0] == nil }.map { ($0, DNSMessage.a) })
                 step += 1
@@ -50,7 +50,7 @@ enum Multicast {
         var result: [IPv4: BonjourInfo] = [:]
         for (instance, from) in instances {
             guard let service = instance.service else { continue }
-            // Repeater antworten stellvertretend, deshalb zählt der A-Eintrag mehr als der Absender.
+            // Repeaters answer on behalf of others, so the A record counts more than the sender.
             let addresses = targets[instance].flatMap { hosts[$0] } ?? [from]
             for ip in addresses {
                 result[ip, default: BonjourInfo()].services.insert(service)
@@ -62,7 +62,7 @@ enum Multicast {
         return result
     }
 
-    /// Liefert die Beschreibungs-URL je Gerät. Fremde Adressen in LOCATION werden verworfen.
+    /// Returns the description URL per device. Foreign addresses in LOCATION are discarded.
     static func ssdp(_ link: MulticastLink, seconds: Double, cancel: CancelFlag) -> [IPv4: URL] {
         var result: [IPv4: URL] = [:], sent = 0
         let begin = now()
@@ -85,7 +85,7 @@ enum Multicast {
     }
 }
 
-// MARK: Einzelne Geräte
+// MARK: Individual devices
 
 enum NetBIOS {
     static let request: [UInt8] = [0x12, 0x34, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x20, 0x43, 0x4B] + [UInt8](repeating: 0x41, count: 30) + [0, 0, 0x21, 0, 1]
@@ -97,7 +97,7 @@ enum NetBIOS {
         var name: String?
         for i in 0..<count {
             let start = 57 + i * 18
-            if name == nil, d[start + 15] == 0, d[start + 16] & 0x80 == 0 { // eindeutiger Name, Workstation-Dienst
+            if name == nil, d[start + 15] == 0, d[start + 16] & 0x80 == 0 { // unique name, workstation service
                 name = String(decoding: d[start..<start + 15], as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
             }
         }
@@ -112,7 +112,7 @@ enum NetBIOS {
 enum Modbus {
     struct Identity: Equatable { var vendor: String?; var product: String?; var revision: String? }
 
-    /// Nur lesend: „Read Device Identification“ (Funktion 43/14). Eine Ablehnung bestätigt Modbus trotzdem.
+    /// Read-only: "Read Device Identification" (function 43/14). A rejection still confirms Modbus.
     static func parse(_ d: [UInt8]) -> Identity? {
         guard d.count >= 9, d[2] == 0, d[3] == 0 else { return nil }
         if d[7] & 0x80 != 0 { return Identity() }
@@ -143,7 +143,7 @@ enum Modbus {
         return answered ? Identity() : nil
     }
 
-    /// Wechselrichter und Zähler nach SunSpec nennen Hersteller und Modell ab Register 40000. Nur lesend (Funktion 3).
+    /// SunSpec inverters and meters give vendor and model from register 40000. Read-only (function 3).
     static func sunSpec(_ d: [UInt8]) -> Identity? {
         guard d.count >= 9 + 104, d[7] == 3, Array(d[9..<13]) == Array("SunS".utf8) else { return nil }
         func text(_ from: Int, _ count: Int) -> String? {
@@ -186,7 +186,7 @@ final class WebProbe: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         return text.isEmpty ? nil : String(text.prefix(80))
     }
 
-    // Geräte im lokalen Netz haben fast immer selbst signierte Zertifikate. Es werden nur öffentliche Startseiten gelesen, keine Zugangsdaten gesendet.
+    // Devices on the local network almost always have self-signed certificates. Only public start pages are read, no credentials are sent.
     func urlSession(_ s: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         if let trust = challenge.protectionSpace.serverTrust {
             certificate = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first.flatMap { SecCertificateCopySubjectSummary($0) as String? }

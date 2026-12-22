@@ -6,20 +6,20 @@ public struct KnownDevice: Codable, Sendable, Equatable {
     public var lastIP: IPv4
     public var customName: String?
     public var note: String?
-    /// Zuletzt im Netz gefundener Name. Hilft, wenn ein Gerät bei einem Scan nicht auf Bonjour oder DNS antwortet.
+    /// Name last found on the network. Helps when a device does not answer Bonjour or DNS during a scan.
     public var foundName: String?
     public var foundSource: NameSource?
 }
 
 public struct NetworkHistory: Codable, Sendable {
     public var lastScan: Date?
-    /// Bereits vollständig gescannte Adressen. Nur dort kann ein Gerät „neu“ sein.
+    /// Addresses already scanned completely. Only there can a device be "new".
     public var covered = IntervalSet()
     public var devices: [String: KnownDevice] = [:]
 }
 
-/// Verlauf je Netz. „Neu“ heißt: in einem schon gescannten Bereich noch nie gesehen.
-/// Einmal als neu erkannte Geräte bleiben es bis zum Beenden der App.
+/// History per network. "New" means: never seen before in a range that was already scanned.
+/// Devices once detected as new stay new until the app quits.
 public struct ScanHistory: Codable, Sendable {
     public private(set) var networks: [String: NetworkHistory] = [:]
     private var sessionNew: Set<String> = []
@@ -30,9 +30,9 @@ public struct ScanHistory: Codable, Sendable {
     private func id(_ d: Device) -> String { d.network + "|" + d.key }
     public func isNew(_ d: Device) -> Bool { sessionNew.contains(id(d)) }
     public func known(_ d: Device) -> KnownDevice? { networks[d.network]?.devices[d.key] }
-    /// Sucht eine MAC-Adresse in allen Netzen, zuletzt gesehene zuerst.
+    /// Looks up a MAC address in all networks, most recently seen first.
     public func known(mac: String) -> KnownDevice? { networks.values.compactMap { $0.devices[mac] }.max { $0.lastSeen < $1.lastSeen } }
-    /// Zeitpunkt des Scans, mit dem in dieser Sitzung verglichen wird.
+    /// Time of the scan used for comparison in this session.
     public func baseline(_ network: String) -> Date? { comparedWith[network] }
     public var lastScan: Date? { networks.values.compactMap(\.lastScan).max() }
 
@@ -40,9 +40,9 @@ public struct ScanHistory: Codable, Sendable {
         for (network, group) in Dictionary(grouping: devices, by: \.network) where !network.isEmpty {
             var entry = networks[network] ?? NetworkHistory()
             if comparedWith[network] == nil, let last = entry.lastScan { comparedWith[network] = last }
-            // Lokale Geräte ohne MAC (etwa nach einem Abbruch) sind nicht wiederzuerkennen und dürfen nicht als neu gelten.
+            // Local devices without a MAC (e.g. after a cancelled scan) cannot be recognized again and must not count as new.
             for d in group where d.mac != nil || network.hasPrefix("vpn ") {
-                // Frühere Versionen haben manche geroutete Geräte unter ihrer MAC abgelegt.
+                // Earlier versions stored some routed devices under their MAC.
                 if let mac = d.mac, d.key != mac, let old = entry.devices.removeValue(forKey: mac), entry.devices[d.key] == nil { entry.devices[d.key] = old }
                 if var known = entry.devices[d.key] {
                     known.lastSeen = date; known.lastIP = d.ip
@@ -60,13 +60,13 @@ public struct ScanHistory: Codable, Sendable {
         }
     }
 
-    /// Ergänzt einen früher gefundenen Namen, wenn dieser Scan nur einen Titel der Weboberfläche oder gar keinen Namen ergab.
+    /// Adds a previously found name if this scan yielded only a web page title or no name at all.
     public func completed(_ d: Device) -> Device {
         guard d.mac != nil || d.network.hasPrefix("vpn "), d.names.keys.allSatisfy({ $0 >= .modbus }), let k = known(d), let name = k.foundName, let source = k.foundSource else { return d }
         var x = d
         x.names[source] = name
-        x.evidence.removeAll { $0.hasPrefix("Name von:") }
-        x.evidence.append("Name aus früherem Scan: \(source.label)")
+        x.evidence.removeAll { text in NameSource.allCases.contains { text == L("Name from: \($0.label)") } }
+        x.evidence.append(L("Name from earlier scan: \(source.label)"))
         return x
     }
 
@@ -83,13 +83,13 @@ public struct ScanHistory: Codable, Sendable {
         public let network: String, key: String, name: String, ip: IPv4, mac: String?, vendor: String?, note: String?, lastSeen: Date
         public var id: String { network + "|" + key }
     }
-    /// Früher gesehene Geräte im gescannten Bereich, die in diesem Ergebnis fehlen.
+    /// Devices seen before in the scanned range that are missing from this result.
     public func missing(from devices: [Device], in addresses: IntervalSet) -> [Missing] {
         let present = Set(devices.map(id))
         return Set(devices.map(\.network)).filter { !$0.isEmpty }.flatMap { network in
             (networks[network]?.devices ?? [:]).filter { !present.contains(network + "|" + $0.key) && addresses.contains($0.value.lastIP.raw) }.map { key, k in
                 let mac = key.contains(":") ? key : nil, vendor = mac.flatMap { Vendors.isRandom($0) ? nil : Vendors.name(for: $0) }
-                return Missing(network: network, key: key, name: k.customName ?? k.foundName ?? vendor.map { "\($0)-Gerät" } ?? "Unbekanntes Gerät", ip: k.lastIP, mac: mac, vendor: vendor, note: k.note, lastSeen: k.lastSeen)
+                return Missing(network: network, key: key, name: k.customName ?? k.foundName ?? vendor.map { L("\($0) device") } ?? L("Unknown device"), ip: k.lastIP, mac: mac, vendor: vendor, note: k.note, lastSeen: k.lastSeen)
             }
         }
     }

@@ -27,7 +27,7 @@ int cp_receive_fd(int s) {
 
 int cp_bpf_attach(int fd, const char *interface) {
     u_int size = 1 << 18, on = 1, off = 0, type = 0;
-    ioctl(fd, BIOCSBLEN, &size); // schlägt beim zweiten Mal fehl, dann gilt die vorhandene Größe
+    ioctl(fd, BIOCSBLEN, &size); // fails the second time, then the existing size applies
     struct ifreq request = { 0 };
     strlcpy(request.ifr_name, interface, sizeof request.ifr_name);
     if (ioctl(fd, BIOCSETIF, &request) < 0) return -errno;

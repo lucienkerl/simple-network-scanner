@@ -7,7 +7,7 @@ struct DNSName: Hashable, CustomStringConvertible {
     var description: String { labels.joined(separator: ".") }
     static func == (a: DNSName, b: DNSName) -> Bool { a.labels.count == b.labels.count && zip(a.labels, b.labels).allSatisfy { $0.lowercased() == $1.lowercased() } }
     func hash(into h: inout Hasher) { for l in labels { h.combine(l.lowercased()) } }
-    /// "_wled._tcp" aus "Regal._wled._tcp.local"
+    /// "_wled._tcp" from "Shelf._wled._tcp.local"
     var service: String? {
         guard let i = labels.lastIndex(where: { $0 == "_tcp" || $0 == "_udp" }), i > 0 else { return nil }
         return labels[i - 1] + "." + labels[i]

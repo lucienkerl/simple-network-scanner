@@ -18,7 +18,7 @@ public struct IPv4: Hashable, Comparable, Codable, Sendable, CustomStringConvert
     public var description: String { "\(raw >> 24).\(raw >> 16 & 255).\(raw >> 8 & 255).\(raw & 255)" }
     public static func < (a: IPv4, b: IPv4) -> Bool { a.raw < b.raw }
 
-    /// RFC 1918, Link-Local und der Tailscale-Bereich 100.64/10.
+    /// RFC 1918, link-local and the Tailscale range 100.64/10.
     public var isPrivate: Bool {
         raw >> 24 == 10 || raw >> 20 == 0xAC1 || raw >> 16 == 0xC0A8 || raw >> 16 == 0xA9FE || raw >> 22 == 0x191
     }
@@ -39,14 +39,14 @@ public struct CIDR: Hashable, Codable, Sendable, CustomStringConvertible {
 
     public var broadcast: IPv4 { IPv4(raw: base.raw | ~CIDR.mask(prefix)) }
 
-    /// Nutzbare Adressen, ohne Netz- und Broadcast-Adresse.
+    /// Usable addresses, without network and broadcast address.
     public var hosts: ClosedRange<UInt32> {
         let last = base.raw | ~CIDR.mask(prefix)
         return prefix >= 31 ? base.raw...last : (base.raw + 1)...(last - 1)
     }
 }
 
-/// Sortierte, zusammengefasste Zahlenbereiche. Dient für IP-Adressen und Ports.
+/// Sorted, merged number ranges. Used for IP addresses and ports.
 public struct IntervalSet: Hashable, Codable, Sendable {
     public private(set) var ranges: [ClosedRange<UInt32>] = []
     public init(_ input: [ClosedRange<UInt32>] = []) {
@@ -74,7 +74,7 @@ public enum InputParser {
     public static let maxAddresses = 65_536
 
     private static func tokens(_ text: String) -> [String] {
-        // Leerzeichen rund um den Bindestrich erlauben: "10.0.0.1 - 10.0.0.9"
+        // Allow spaces around the hyphen: "10.0.0.1 - 10.0.0.9"
         text.replacingOccurrences(of: #"\s*[-–]\s*"#, with: "-", options: .regularExpression)
             .split(whereSeparator: { ",; \n\t".contains($0) }).map(String.init)
     }
@@ -82,11 +82,11 @@ public enum InputParser {
     public static func addresses(_ text: String) throws -> IntervalSet {
         var ranges: [ClosedRange<UInt32>] = []
         for token in tokens(text) {
-            let bad = InputError(message: "„\(token)“ ist kein gültiger Bereich. Beispiele: 10.0.0.0/24 oder 10.0.1.50-120")
+            let bad = InputError(message: L("“\(token)” is not a valid range. Examples: 10.0.0.0/24 or 10.0.1.50-120"))
             if token.contains("/") {
                 let parts = token.split(separator: "/", omittingEmptySubsequences: false)
                 guard parts.count == 2, let ip = IPv4(String(parts[0])), let prefix = Int(parts[1]), (0...32).contains(prefix) else { throw bad }
-                guard prefix >= 16 else { throw InputError(message: "Der Bereich ist zu groß. Möglich ist höchstens ein /16.") }
+                guard prefix >= 16 else { throw InputError(message: L("The range is too large. A /16 is the maximum.")) }
                 ranges.append(CIDR(ip, prefix: prefix).hosts)
             } else if token.contains("-") {
                 let parts = token.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
@@ -102,9 +102,9 @@ public enum InputParser {
                 ranges.append(ip.raw...ip.raw)
             }
         }
-        guard !ranges.isEmpty else { throw InputError(message: "Gib einen Bereich ein, z. B. 10.0.0.0/24.") }
+        guard !ranges.isEmpty else { throw InputError(message: L("Enter a range, e.g. 10.0.0.0/24.")) }
         let set = IntervalSet(ranges)
-        guard set.count <= maxAddresses else { throw InputError(message: "Der Bereich ist zu groß. Möglich sind höchstens 65.536 Adressen.") }
+        guard set.count <= maxAddresses else { throw InputError(message: L("The range is too large. At most 65,536 addresses are possible.")) }
         return set
     }
 
@@ -114,7 +114,7 @@ public enum InputParser {
             let parts = token.split(separator: "-", omittingEmptySubsequences: false).map { UInt32($0) }
             guard (1...2).contains(parts.count), let low = parts[0], let high = parts.last ?? nil,
                   low >= 1, high <= 65_535, low <= high else {
-                throw InputError(message: "„\(token)“ ist kein gültiger Port. Beispiele: 8006 oder 9000-9010")
+                throw InputError(message: L("“\(token)” is not a valid port. Examples: 8006 or 9000-9010"))
             }
             ranges.append(low...high)
         }

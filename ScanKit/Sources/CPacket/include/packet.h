@@ -1,7 +1,7 @@
 #pragma once
-/// Nimmt den Dateideskriptor entgegen, den authopen über den Socket schickt. -1 bei Fehler.
+/// Receives the file descriptor that authopen sends over the socket. -1 on error.
 int cp_receive_fd(int socket);
-/// Bindet das BPF-Gerät an einen Adapter. Gibt die Puffergröße zurück, sonst -errno.
+/// Binds the BPF device to an adapter. Returns the buffer size, otherwise -errno.
 int cp_bpf_attach(int fd, const char *interface);
-/// Lässt ARP und Rundsendungen durch, ausgeschaltet gar nichts.
+/// Lets ARP and broadcasts through, nothing at all when switched off.
 int cp_bpf_listen(int fd, int enabled);

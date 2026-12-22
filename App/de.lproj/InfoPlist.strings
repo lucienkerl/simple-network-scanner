@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Netzwerkscanner";
+"CFBundleName" = "Netzwerkscanner";
+"NSLocalNetworkUsageDescription" = "Netzwerkscanner sucht Geräte in deinem Netzwerk und zeigt dir ihre IP-Adressen.";

@@ -10,19 +10,19 @@ public struct WatchItem: Identifiable, Hashable, Sendable {
     public var ip: IPv4?
     public var hostName: String?
     public var reason: Reason
-    /// Adresse liegt außerhalb des eigenen Netzes.
+    /// Address is outside the local network.
     public var isForeign = false
-    /// Dasselbe Gerät ist auch unter dieser Adresse im eigenen Netz erreichbar.
+    /// The same device can also be reached at this address in the local network.
     public var localIP: IPv4?
-    /// Das Gerät hat sich gerade im Netz angemeldet. Sonst könnte es schon länger da sein und nur geschwiegen haben.
+    /// The device has just joined the network. Otherwise it may have been there for longer and only been silent.
     public var hasAnnounced = false
     public let firstSeen: Date
     public var vendor: String? { Vendors.isRandom(mac) ? nil : Vendors.name(for: mac) }
-    /// Selbst vergebene Adresse, weil kein DHCP-Server geantwortet hat.
+    /// Self-assigned address because no DHCP server answered.
     public var isLinkLocal: Bool { ip.map { $0.raw >> 16 == 0xA9FE } ?? false }
 }
 
-/// Entscheidet, welches Gerät gemeldet wird. Ohne Netzwerkzugriff, damit es sich testen lässt.
+/// Decides which device is reported. No network access, so that it can be tested.
 struct WatchState {
     static let silentRounds = 5, proxyLimit = 8
     let mode: WatchMode
@@ -33,7 +33,7 @@ struct WatchState {
     private var baseline: [String: Set<IPv4>] = [:]
     private var misses: [String: Int] = [:]
     private var foreign: [String: Set<IPv4>] = [:]
-    /// Bei einer früheren Suche schon unter fremder Adresse gesehen.
+    /// Already seen at a foreign address in an earlier search.
     private let earlier: Set<String>
     private var local: [String: IPv4] = [:]
 
@@ -49,7 +49,7 @@ struct WatchState {
         if !isForeign, let ip = f.ip { local[f.mac] = ip; if items[f.mac]?.isForeign == true { items[f.mac]?.localIP = ip } }
         if isForeign, let ip = f.ip {
             foreign[f.mac, default: []].insert(ip)
-            // Wer für viele Adressen antwortet, ist ein Router mit Proxy-ARP.
+            // Whoever answers for many addresses is a router with proxy ARP.
             if foreign[f.mac]!.count > Self.proxyLimit { if items[f.mac]?.isForeign == true { items[f.mac] = nil }; return }
         }
         switch mode {
@@ -64,14 +64,14 @@ struct WatchState {
         if var item = items[f.mac] {
             if let host = f.hostName { item.hostName = host }
             if f.isJoining || f.isAnnouncing { item.hasAnnounced = true }
-            // Eine Adresse im eigenen Netz zählt mehr als eine fremde.
+            // An address in the local network counts more than a foreign one.
             if let ip = f.ip, item.ip == nil || item.isForeign && (!isForeign || item.isLinkLocal) { item.ip = ip; item.isForeign = isForeign; item.localIP = isForeign ? local[f.mac] : nil }
             items[f.mac] = item
             return
         }
         var reason = WatchItem.Reason.new
         if mode == .plugIn, let old = baseline[f.mac] {
-            // Manche Geräte melden sich beim Erneuern des WLANs neu an. Als neu gestartet gilt nur, wer auch einen Ping verpasst hat.
+            // Some devices rejoin when renewing Wi-Fi. Only those that also missed a ping count as restarted.
             if f.isJoining, misses[f.mac, default: Self.silentRounds] > 0 { reason = .returned }
             else if let ip = f.ip, !old.contains(ip), !isForeign { reason = .moved }
             else { return }
@@ -84,7 +84,7 @@ struct WatchState {
         items[f.mac] = WatchItem(mac: f.mac, ip: ip, hostName: f.hostName, reason: reason, isForeign: isForeign, localIP: isForeign ? local[f.mac] : nil, hasAnnounced: f.isJoining || f.isAnnouncing, firstSeen: date)
     }
 
-    /// Nach jeder Ping-Runde: Bekannte Geräte, die länger geschwiegen haben und nun antworten, waren vermutlich getrennt.
+    /// After each ping round: known devices that were silent for a while and now answer were probably disconnected.
     mutating func endRound(answered: [String: IPv4], at date: Date = Date()) {
         guard isReady else { for mac in answered.keys { misses[mac] = 0 }; return }
         for mac in baseline.keys where !ignored.contains(mac) {
@@ -94,23 +94,23 @@ struct WatchState {
             } else { misses[mac, default: Self.silentRounds] += 1 }
         }
     }
-    /// Geräte aus der ARP-Tabelle, die noch auf keinen Ping geantwortet haben.
+    /// Devices from the ARP table that have not answered any ping yet.
     var silent: [IPv4] { baseline.filter { misses[$0.key] == nil }.values.flatMap { $0 }.filter { ip in networks.contains { $0.contains(ip) } } }
     mutating func ready() { isReady = true }
 }
 
 public enum WatchEvent: Sendable {
     case items([WatchItem])
-    /// Vergleichsstand steht, jetzt kann das Gerät angeschlossen werden.
+    /// The baseline is ready, the device can be connected now.
     case ready(known: Int)
-    /// Fortschritt der aktiven Suche nach fremden Adressen, nil = beendet.
+    /// Progress of the active search for foreign addresses, nil = finished.
     case probing(Double?)
     case failed(String)
 }
 
-/// Beobachtet das Netz, bis `cancel` gesetzt wird. `run` blockiert und gehört auf einen eigenen Thread.
+/// Watches the network until `cancel` is set. `run` blocks and belongs on its own thread.
 public final class Watcher: @unchecked Sendable {
-    /// Übliche Werksnetze von Routern, Kameras, Steuerungen und Wechselrichtern, jeweils /24.
+    /// Common factory networks of routers, cameras, controllers and inverters, each /24.
     public static let factoryNetworks: [CIDR] = [
         "192.168.0", "192.168.1", "192.168.2", "192.168.178", "192.168.3", "192.168.4", "192.168.5", "192.168.8", "192.168.10", "192.168.11", "192.168.12", "192.168.15", "192.168.16",
         "192.168.20", "192.168.30", "192.168.33", "192.168.49", "192.168.50", "192.168.88", "192.168.100", "192.168.123", "192.168.127", "192.168.200", "192.168.250", "192.168.254",
@@ -127,7 +127,7 @@ public final class Watcher: @unchecked Sendable {
     private var state: WatchState
     private var shown: [WatchItem] = []
 
-    /// Mit `access` werden Rohpakete gelesen, und zwar auf dem ersten Adapter.
+    /// With `access`, raw packets are read on the first adapter.
     public init(mode: WatchMode, adapters: [NetworkAdapter], access: PacketAccess?, extra: IntervalSet = IntervalSet(), seen: Set<String> = [], cancel: CancelFlag, emit: @escaping @Sendable (WatchEvent) -> Void) {
         self.mode = mode; self.adapters = adapters; self.access = access; self.extra = extra; self.cancel = cancel; self.emit = emit
         let arp = SystemNetwork.arpTable()
@@ -159,7 +159,7 @@ public final class Watcher: @unchecked Sendable {
         access?.stop()
     }
 
-    // MARK: Ping und ARP
+    // MARK: Ping and ARP
 
     private func sweep() {
         let targets = adapters.filter { $0.network.hosts.count <= 4096 }.flatMap { a in IntervalSet([a.network.hosts]).values.map { (IPv4(raw: $0), a) } }
@@ -186,12 +186,12 @@ public final class Watcher: @unchecked Sendable {
             let end = now() + 0.8
             while now() < end, !cancel.isCancelled { usleep(20_000); drain() }
             if round == 0, targets.count > 4, refused == targets.count, answered.isEmpty {
-                emit(.failed("macOS blockiert den Zugriff auf das lokale Netzwerk. Erlaube ihn in den Systemeinstellungen unter „Datenschutz & Sicherheit“ > „Lokales Netzwerk“."))
+                emit(.failed(L("macOS is blocking access to the local network. Allow it in System Settings under “Privacy & Security” > “Local Network”.")))
                 cancel.cancel()
                 return
             }
             if round == 2, mode == .plugIn {
-                // Im Schwall der Runden gehen einzelne Antworten verloren. Wer jetzt noch fehlt, wird gezielt gefragt, sonst gälte er später als „wieder da“.
+                // Individual replies get lost in the burst of rounds. Whoever is still missing is asked directly, otherwise they would later count as "back again".
                 for _ in 0..<8 where !cancel.isCancelled {
                     let open = lock.withLock { state.silent }.filter { !answered.contains($0) }
                     if open.isEmpty { break }
@@ -206,23 +206,23 @@ public final class Watcher: @unchecked Sendable {
                 s.endRound(answered: Dictionary(answered.compactMap { ip in arp[ip].map { ($0.mac, ip) } }) { a, _ in a })
                 if round == 2 { s.ready() }
             }
-            // Die Suche nach fremden Adressen braucht den Ping nur, um Zweitadressen zu erkennen.
+            // The search for foreign addresses needs ping only to detect second addresses.
             if round == 1, mode == .foreign { return }
             if round == 2 { emit(.ready(known: lock.withLock { state.baselineCount })) }
             round &+= 1
-            // Drei schnelle Runden für den Vergleichsstand, danach schonend.
+            // Three quick rounds for the baseline, then gently.
             let pause = round < 3 ? 0 : max(3, Double(targets.count) / 250)
             while now() < start + pause, !cancel.isCancelled { usleep(50_000) }
         }
     }
 
-    // MARK: Rohpakete
+    // MARK: Raw packets
 
     private func capture(_ access: PacketAccess, _ adapter: NetworkAdapter, _ size: Int) {
         let mac = (adapter.mac ?? "").split(separator: ":").compactMap { UInt8($0, radix: 16) }
         let nets = Self.factoryNetworks.map(\.hosts) + extra.ranges
         let targets = IntervalSet(nets).values.map { IPv4(raw: $0) }.filter { ip in !adapters.contains { $0.network.contains(ip) } }
-        // Rundsendungen belegen im WLAN viel Sendezeit, deshalb dort langsamer.
+        // Broadcasts take up a lot of airtime on Wi-Fi, so go slower there.
         let rate = adapter.isWireless ? 250.0 : 600.0
         var position = targets.count, started = 0.0, handled = Set<String>()
         func begin() { guard mac.count == 6, !targets.isEmpty else { return }; position = 0; started = now() }
@@ -242,7 +242,7 @@ public final class Watcher: @unchecked Sendable {
                 if position == targets.count { emit(.probing(nil)) }
                 else if now() - lastReport > 0.2 { lastReport = now(); emit(.probing(Double(position) / Double(targets.count))) }
             } else {
-                // Neues Gerät ohne Adresse: nachsehen, ob es in einem der Werksnetze antwortet.
+                // New device without an address: check whether it answers in one of the factory networks.
                 let waiting = lock.withLock { state.items.values.filter { $0.ip == nil && !handled.contains($0.mac) && Date().timeIntervalSince($0.firstSeen) > 4 }.map(\.mac) }
                 if !waiting.isEmpty { handled.formUnion(waiting); begin() }
             }
@@ -250,7 +250,7 @@ public final class Watcher: @unchecked Sendable {
     }
 }
 
-/// Vorschlag, wie der Mac ein Gerät mit fremder Adresse vorübergehend erreicht.
+/// Suggestion for how the Mac can temporarily reach a device with a foreign address.
 public struct TemporaryAddress: Sendable {
     public let address: IPv4, network: CIDR, interface: String
     public init(for ip: IPv4, interface: String, taken: Set<IPv4>) {

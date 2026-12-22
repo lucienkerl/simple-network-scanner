@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Netzwerkscanner</string>
+	<string>Network Scanner</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -14,6 +14,7 @@
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
 	<array>
+		<string>en</string>
 		<string>de</string>
 	</array>
 	<key>CFBundleName</key>
@@ -26,6 +27,8 @@
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -39,6 +42,6 @@
 		<string>_shelly._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Netzwerkscanner sucht Geräte in deinem Netzwerk und zeigt dir ihre IP-Adressen.</string>
+	<string>Network Scanner looks for devices on your network and shows their IP addresses.</string>
 </dict>
 </plist>

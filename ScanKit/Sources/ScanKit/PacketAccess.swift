@@ -3,16 +3,16 @@ import Darwin
 import Security
 import CPacket
 
-/// Zugriff auf Rohpakete. macOS fragt dafür nach einem Administratorpasswort, die App selbst sieht es nie.
-/// Der Zugriff gilt bis zum Beenden der App. Außerhalb einer Suche lässt der Filter kein Paket durch.
+/// Access to raw packets. macOS asks for an administrator password, the app itself never sees it.
+/// Access lasts until the app quits. Outside a search the filter lets no packet through.
 public final class PacketAccess: @unchecked Sendable {
     public enum Failure: LocalizedError {
         case cancelled, denied, adapter(String)
         public var errorDescription: String? {
             switch self {
             case .cancelled: nil
-            case .denied: "macOS hat den Zugriff auf Rohpakete nicht freigegeben."
-            case .adapter(let name): "Auf „\(name)“ lassen sich keine Rohpakete lesen."
+            case .denied: L("macOS did not grant access to raw packets.")
+            case .adapter(let name): L("Raw packets cannot be read on “\(name)”.")
             }
         }
     }
@@ -20,9 +20,9 @@ public final class PacketAccess: @unchecked Sendable {
     private init(fd: Int32) { self.fd = fd }
     deinit { close(fd) }
 
-    /// Blockiert, bis das Passwortfenster beantwortet ist.
+    /// Blocks until the password dialog is answered.
     public static func request() throws -> PacketAccess {
-        // macOS legt beim Öffnen des letzten Geräts ein weiteres an, deshalb ist das mit der höchsten Nummer frei.
+        // macOS creates another device when the last one is opened, so the one with the highest number is free.
         let numbers = ((try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? []).compactMap { $0.hasPrefix("bpf") ? Int($0.dropFirst(3)) : nil }
         guard let number = numbers.max() else { throw Failure.denied }
         let path = "/dev/bpf\(number)"
@@ -32,7 +32,7 @@ public final class PacketAccess: @unchecked Sendable {
         defer { AuthorizationFree(reference, [.destroyRights]) }
         let status = "sys.openfile.readwrite.\(path)".withCString { right in
             kAuthorizationEnvironmentPrompt.withCString { key in
-                "Netzwerkscanner möchte Geräte mit fremder IP-Adresse suchen und muss dafür Netzwerkpakete lesen.\n\n".withCString { text in
+                L("Network Scanner wants to look for devices with a foreign IP address and needs to read network packets to do so.\n\n").withCString { text in
                     var item = AuthorizationItem(name: right, valueLength: 0, value: nil, flags: 0)
                     var prompt = AuthorizationItem(name: key, valueLength: strlen(text), value: UnsafeMutableRawPointer(mutating: text), flags: 0)
                     return withUnsafeMutablePointer(to: &item) { i in withUnsafeMutablePointer(to: &prompt) { p in
@@ -81,7 +81,7 @@ public final class PacketAccess: @unchecked Sendable {
         return n > 0 ? Self.split(Array(buffer.prefix(n))) : []
     }
 
-    /// Ein Lesevorgang liefert mehrere Pakete, jeweils mit einem bpf_hdr davor.
+    /// One read returns several packets, each preceded by a bpf_hdr.
     static func split(_ b: [UInt8]) -> [[UInt8]] {
         var result: [[UInt8]] = [], offset = 0
         while offset + 18 <= b.count {
@@ -94,20 +94,20 @@ public final class PacketAccess: @unchecked Sendable {
     }
 }
 
-/// Was ein einzelnes Paket über seinen Absender verrät.
+/// What a single packet reveals about its sender.
 struct Frame: Equatable {
     var mac: String
     var ip: IPv4?
     var hostName: String?
-    /// Das Gerät meldet sich gerade im Netz an.
+    /// The device is joining the network right now.
     var isJoining = false
-    /// Gerät gibt seine eigene Adresse bekannt, üblich direkt nach dem Start.
+    /// Device announces its own address, common right after startup.
     var isAnnouncing = false
 
     static func text(_ b: ArraySlice<UInt8>) -> String { b.map { String(format: "%02X", $0) }.joined(separator: ":") }
 
     static func parse(_ d: [UInt8]) -> Frame? {
-        // LLDP und Spanning Tree stammen von Switch-Ports, nicht von Geräten.
+        // LLDP and spanning tree come from switch ports, not from devices.
         guard d.count >= 34, d[6] & 1 == 0, d[0...2] != [0x01, 0x80, 0xC2] else { return nil }
         var frame = Frame(mac: text(d[6..<12])), at = 14
         var type = Int(d[12]) << 8 | Int(d[13])
@@ -118,7 +118,7 @@ struct Frame: Equatable {
             frame.mac = text(d[(at + 8)..<(at + 14)])
             frame.ip = ip(at + 14)
             frame.isAnnouncing = frame.ip != nil && frame.ip == ip(at + 24)
-            frame.isJoining = frame.ip == nil // Prüfung, ob die gewünschte Adresse frei ist
+            frame.isJoining = frame.ip == nil // Checks whether the desired address is free
         case 0x0800 where d.count >= at + 20:
             guard d[0] & 1 == 1 else { return nil }
             frame.ip = ip(at + 12)
@@ -134,13 +134,13 @@ struct Frame: Equatable {
                 i = end
             }
         case 0x86DD where d.count >= at + 40:
-            frame.isJoining = d[(at + 8)..<(at + 24)].allSatisfy { $0 == 0 } // Adressprüfung bei IPv6
+            frame.isJoining = d[(at + 8)..<(at + 24)].allSatisfy { $0 == 0 } // IPv6 address check
         default: break
         }
         return frame
     }
 
-    /// ARP-Anfrage ohne eigene Adresse (RFC 5227). Sie stört weder Tabellen noch Adressen im Netz.
+    /// ARP request without a sender address (RFC 5227). It disturbs neither tables nor addresses on the network.
     static func arpProbe(from mac: [UInt8], for ip: IPv4) -> [UInt8] {
         let target = (0..<4).map { UInt8(truncatingIfNeeded: ip.raw >> UInt32(24 - $0 * 8)) }
         return [UInt8](repeating: 255, count: 6) + mac + [8, 6, 0, 1, 8, 0, 6, 4, 0, 1] + mac + [0, 0, 0, 0] + [UInt8](repeating: 0, count: 6) + target + [UInt8](repeating: 0, count: 18)

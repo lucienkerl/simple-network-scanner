@@ -1,7 +1,12 @@
 import Foundation
 
 public enum OpenWith: String, Codable, Sendable, CaseIterable {
-    case none = "Nichts", http = "HTTP", https = "HTTPS", ssh = "SSH", smb = "SMB", vnc = "VNC"
+    case none = "None", http = "HTTP", https = "HTTPS", ssh = "SSH", smb = "SMB", vnc = "VNC"
+    public init(from decoder: Decoder) throws {
+        // Versions up to 0.4 stored "Nichts" for none.
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .none
+    }
+    public var title: String { self == .none ? L("Nothing") : rawValue }
     public var scheme: String? {
         switch self { case .none: nil; case .http: "http"; case .https: "https"; case .ssh: "ssh"; case .smb: "smb"; case .vnc: "vnc" }
     }
@@ -14,7 +19,7 @@ public struct PortEntry: Identifiable, Hashable, Codable, Sendable {
     public var ports: String
     public var openWith: OpenWith
     public var enabled: Bool
-    /// Text, den eine echte Weboberfläche dieses Produkts enthält. Sonst wäre der Port allein nur ein Hinweis.
+    /// Text contained in a genuine web interface of this product. Otherwise the port alone would only be a hint.
     public var signature: String?
 
     public init(_ name: String, _ ports: String, _ openWith: OpenWith = .none, signature: String? = nil, enabled: Bool = true) {
@@ -35,10 +40,10 @@ public struct PortEntry: Identifiable, Hashable, Codable, Sendable {
         PortEntry("SMB", "445", .smb),
         PortEntry("DNS", "53"),
         PortEntry("RTSP", "554"),
-        PortEntry("Drucken", "631, 9100"),
+        PortEntry(L("Printing"), "631, 9100"),
         PortEntry("MQTT", "1883, 8883"),
-        PortEntry("Remotedesktop", "3389"),
-        PortEntry("Bildschirmfreigabe", "5900", .vnc)
+        PortEntry(L("Remote Desktop"), "3389"),
+        PortEntry(L("Screen Sharing"), "5900", .vnc)
     ] }
 }
 
@@ -49,17 +54,23 @@ public struct OpenPort: Hashable, Codable, Sendable {
     public var detail: String?
 }
 
-public enum Category: String, CaseIterable, Codable, Sendable {
-    case esp = "ESP", modbus = "Modbus TCP", computer = "Computer", phone = "Mobilgeräte", camera = "Kameras", printer = "Drucker", network = "Netzwerk", other = "Sonstige"
+public enum Category: CaseIterable, Sendable {
+    case esp, modbus, computer, phone, camera, printer, network, other
+    public var title: String {
+        switch self {
+        case .esp: "ESP"; case .modbus: "Modbus TCP"; case .computer: L("Computers"); case .phone: L("Mobile Devices")
+        case .camera: L("Cameras"); case .printer: L("Printers"); case .network: L("Networking"); case .other: L("Other")
+        }
+    }
 }
 
-public enum NameSource: Int, Codable, Sendable, Comparable {
+public enum NameSource: Int, Codable, Sendable, Comparable, CaseIterable {
     case own, mdns, dns, upnp, netbios, modbus, web, device, snmp
-    /// Rohwerte stehen im gespeicherten Verlauf, deshalb ist die Rangfolge getrennt. Ein selbst vergebener Name im Gerät gilt am meisten.
+    /// Raw values are stored in the history, so the ranking is separate. A name set on the device itself counts most.
     private var rank: Int { switch self { case .own: 0; case .device: 1; case .mdns: 2; case .dns: 3; case .snmp: 4; case .upnp: 5; case .netbios: 6; case .modbus: 7; case .web: 8 } }
     public static func < (a: Self, b: Self) -> Bool { a.rank < b.rank }
     public var label: String {
-        switch self { case .own: "Mac"; case .mdns: "Bonjour"; case .dns: "Router (DNS)"; case .upnp: "UPnP"; case .netbios: "NetBIOS"; case .modbus: "Modbus"; case .web: "Weboberfläche"; case .device: "Gerät selbst"; case .snmp: "SNMP" }
+        switch self { case .own: "Mac"; case .mdns: "Bonjour"; case .dns: "Router (DNS)"; case .upnp: "UPnP"; case .netbios: "NetBIOS"; case .modbus: "Modbus"; case .web: L("Web interface"); case .device: L("Device itself"); case .snmp: "SNMP" }
     }
 }
 
@@ -73,16 +84,16 @@ public struct Device: Identifiable, Hashable, Sendable {
     public var services: Set<String> = []
     public var evidence: [String] = []
     public var categories: [Category] = [.other]
-    public var kind = "Unbekanntes Gerät"
+    public var kind = L("Unknown device")
     public var model: String?
     public var firmware: String?
-    /// Zeitpunkt, zu dem alle Ports geprüft wurden.
+    /// Time at which all ports were checked.
     public var fullPortScan: Date?
     public var latency: Double?
     public var answeredPing = false
     public var inARP = false
     public var adapter = ""
-    /// Kennung des Netzes für den Verlauf, z. B. MAC des Routers.
+    /// Network identifier for the history, e.g. the router's MAC.
     public var network = ""
 
     public init(ip: IPv4) { self.ip = ip }
@@ -90,13 +101,13 @@ public struct Device: Identifiable, Hashable, Sendable {
     public var isRandomMAC: Bool { mac.map(Vendors.isRandom) ?? false }
     public var name: String {
         if let best = names.min(by: { $0.key < $1.key })?.value { return best }
-        if let vendor { return "\(vendor)-Gerät" }
-        return "Unbekanntes Gerät"
+        if let vendor { return L("\(vendor) device") }
+        return L("Unknown device")
     }
-    /// Schlüssel für den Verlauf: MAC, sonst IP. Hinter einem Router ist die MAC nur manchmal zu erfahren, dort zählt immer die IP.
+    /// Key for the history: MAC, otherwise IP. Behind a router the MAC is only sometimes available, so the IP always counts there.
     public var key: String { network.hasPrefix("vpn ") ? ip.description : mac ?? ip.description }
 
-    /// Übernimmt Ports einer vollständigen Prüfung, die ein normaler Scan gar nicht abfragt.
+    /// Keeps ports from a full check that a normal scan does not query.
     public func keepingPorts(of old: Device, outside scanned: IntervalSet) -> Device {
         guard old.key == key, let date = old.fullPortScan else { return self }
         var x = self
@@ -105,7 +116,7 @@ public struct Device: Identifiable, Hashable, Sendable {
         return x
     }
 
-    /// Trifft auf Dienstnamen („Modbus“) oder Portnummern („502“) zu.
+    /// Matches service names ("Modbus") or port numbers ("502").
     public func speaks(_ filter: String) -> Bool {
         if let port = UInt16(filter) { return ports.contains { $0.number == port } }
         return ports.contains { $0.service == filter }

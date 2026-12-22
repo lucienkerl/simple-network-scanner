@@ -1,11 +1,11 @@
 import Foundation
 import Darwin
 
-/// Ein Netz hinter einem Subnet-Router, der per SSH gefragt werden darf.
+/// A network behind a subnet router that may be queried over SSH.
 public struct RemoteSite: Hashable, Sendable {
     public let network: CIDR, target: String
     public init(network: CIDR, target: String) { self.network = network; self.target = target }
-    /// „name“, „benutzer@name“, wahlweise mit „:port“. Nichts, was ssh als Option lesen könnte.
+    /// "name", "user@name", optionally with ":port". Nothing that ssh could read as an option.
     public static func isValid(_ target: String) -> Bool { target.wholeMatch(of: #/([A-Za-z0-9_][A-Za-z0-9_.\-]*@)?[A-Za-z0-9_][A-Za-z0-9_.\-]*(:\d{1,5})?/#) != nil }
 }
 
@@ -15,18 +15,18 @@ public struct RemoteFailure: LocalizedError, Equatable {
 
     static func explain(_ stderr: String, _ target: String) -> RemoteFailure {
         let text = stderr.lowercased()
-        let reason = if text.contains("host key verification failed") || text.contains("host key is known") { "Der Schlüssel des Routers ist noch nicht bestätigt oder hat sich geändert. Verbinde dich einmal im Terminal mit „ssh \(target)“." }
-            else if text.contains("permission denied") || text.contains("too many authentication") { "Die Anmeldung wurde abgelehnt. Prüfe Benutzer und SSH-Schlüssel, ein Passwort kann die App nicht eingeben." }
-            else if text.contains("could not resolve") { "Der Name „\(target)“ ist nicht bekannt." }
-            else if text.contains("refused") { "Der Router nimmt keine SSH-Verbindung an." }
-            else if text.contains("additional check") { "Tailscale SSH verlangt eine Bestätigung im Browser. Verbinde dich einmal im Terminal mit „ssh \(target)“." }
-            else if text.contains("timed out") || text.isEmpty { "Der Router antwortet nicht per SSH." }
-            else { "SSH meldet: \(stderr.split(whereSeparator: \.isNewline).last.map(String.init) ?? "Fehler")" }
+        let reason = if text.contains("host key verification failed") || text.contains("host key is known") { L("The router’s key is not confirmed yet or has changed. Connect once in Terminal with “ssh \(target)”.") }
+            else if text.contains("permission denied") || text.contains("too many authentication") { L("Sign-in was rejected. Check the user and SSH key, the app cannot enter a password.") }
+            else if text.contains("could not resolve") { L("The name “\(target)” is unknown.") }
+            else if text.contains("refused") { L("The router does not accept SSH connections.") }
+            else if text.contains("additional check") { L("Tailscale SSH requires confirmation in the browser. Connect once in Terminal with “ssh \(target)”.") }
+            else if text.contains("timed out") || text.isEmpty { L("The router does not respond over SSH.") }
+            else { L("SSH reports: \(stderr.split(whereSeparator: \.isNewline).last.map(String.init) ?? L("Error"))") }
         return RemoteFailure(message: reason)
     }
 }
 
-/// Weg für Multicast-Pakete: direkt über einen Adapter oder durch SSH über den Router.
+/// Path for multicast packets: directly over an adapter or through SSH via the router.
 protocol MulticastLink: AnyObject {
     func send(_ bytes: [UInt8], to group: IPv4, port: UInt16)
     func receive(timeout: Double) -> [(data: [UInt8], from: IPv4)]
@@ -51,8 +51,8 @@ final class LocalLink: MulticastLink {
     }
 }
 
-/// Eine SSH-Sitzung auf dem Subnet-Router. Dort wird nichts installiert oder gespeichert:
-/// Der Router pingt sein Netz, liest seine Nachbartabelle und reicht Bonjour-Anfragen weiter.
+/// An SSH session on the subnet router. Nothing is installed or stored there:
+/// The router pings its network, reads its neighbor table and relays Bonjour queries.
 public final class RemoteRouter: @unchecked Sendable {
     struct Neighbor: Equatable { let ip: IPv4, mac: String, isReachable: Bool }
     enum Line: Equatable { case address(IPv4, Int, mac: String?), hostName(String), neighbor(Neighbor), sweepDone, relayReady, noPython, noIP, datagram(Int, IPv4, [UInt8]) }
@@ -64,11 +64,11 @@ public final class RemoteRouter: @unchecked Sendable {
     private var addresses: [(ip: IPv4, prefix: Int, mac: String?)] = []
     private var neighbors: [Neighbor] = [], sweepDone = false, hasIP = true
     private(set) var hostName: String?
-    /// nil, solange der Router noch nichts dazu gemeldet hat.
+    /// nil until the router has reported on this.
     private var relay: Bool?
     let site: RemoteSite
 
-    // Kein einfaches Anführungszeichen verwenden, das Programm steht selbst in einfachen.
+    // Do not use single quotes, the program itself is enclosed in them.
     private static let python = """
     import sys,os,socket,select,base64,time,ipaddress
     net=ipaddress.ip_network(sys.argv[1])
@@ -102,7 +102,7 @@ public final class RemoteRouter: @unchecked Sendable {
                 if len(d)<2900: os.write(1,("D %d %s %s\\n"%(i,a[0],base64.b64encode(d).decode())).encode())
     """
 
-    /// `ranges` leer = nur die Verbindung prüfen.
+    /// `ranges` empty = only check the connection.
     static func script(_ network: CIDR, ranges: [ClosedRange<UInt32>]) -> String {
         let loops = ranges.map { r in """
               i=\(r.lowerBound); while [ $i -le \(r.upperBound) ]; do
@@ -161,14 +161,14 @@ public final class RemoteRouter: @unchecked Sendable {
         return t.wholeMatch(of: #/([0-9A-F]{2}:){5}[0-9A-F]{2}/#) != nil && t != "00:00:00:00:00:00" ? t : nil
     }
 
-    /// `options` nur für Tests, sonst gilt die SSH-Konfiguration des Benutzers.
+    /// `options` is for tests only, otherwise the user's SSH configuration applies.
     init(_ site: RemoteSite, ranges: [ClosedRange<UInt32>], options: [String] = []) throws {
         self.site = site
-        guard RemoteSite.isValid(site.target) else { throw RemoteFailure(message: "„\(site.target)“ ist kein gültiges SSH-Ziel. Beispiel: root@router") }
+        guard RemoteSite.isValid(site.target) else { throw RemoteFailure(message: L("“\(site.target)” is not a valid SSH target. Example: root@router")) }
         var host = site.target, port: [String] = []
         if let colon = host.lastIndex(of: ":") { port = ["-p", String(host[host.index(after: colon)...])]; host = String(host[..<colon]) }
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        // BatchMode: keine Rückfragen. Unbekannte Host-Schlüssel lehnt ssh dann ab, das soll so bleiben.
+        // BatchMode: no prompts. ssh then rejects unknown host keys, and it should stay that way.
         process.arguments = ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2", "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
                              "-o", "ClearAllForwardings=yes", "-o", "RemoteCommand=none", "-o", "PermitLocalCommand=no", "-o", "LogLevel=ERROR"] + options + port + ["--", host, Self.command(site.network, ranges: ranges)]
         var environment = ProcessInfo.processInfo.environment
@@ -186,7 +186,7 @@ public final class RemoteRouter: @unchecked Sendable {
             if data.isEmpty { handle.readabilityHandler = nil; return }
             self?.condition.withLock { if self!.errorText.count < 8192 { self!.errorText.append(data) } }
         }
-        do { try process.run() } catch { throw RemoteFailure(message: "SSH lässt sich nicht starten.") }
+        do { try process.run() } catch { throw RemoteFailure(message: L("SSH could not be started.")) }
     }
     deinit { close() }
 
@@ -224,21 +224,21 @@ public final class RemoteRouter: @unchecked Sendable {
         condition.withLock { while !done(), !ended, !cancel.isCancelled, Date() < end { condition.wait(until: min(end, Date().addingTimeInterval(0.1))) } }
     }
 
-    /// Wartet auf die Anmeldung und prüft, ob der Router selbst in dem Netz steht. Gibt zurück, ob Bonjour möglich ist.
+    /// Waits for sign-in and checks that the router itself is in the network. Returns whether Bonjour is possible.
     func connect(_ cancel: CancelFlag) throws -> Bool {
         wait(12, cancel) { relay != nil }
         if cancel.isCancelled { throw CancellationError() }
-        // Fehlertext und Ende kommen über getrennte Leitungen.
+        // Error text and end of output arrive on separate pipes.
         if condition.withLock({ ended && addresses.isEmpty }) { usleep(200_000) }
         return try condition.withLock {
-            guard hasIP else { throw RemoteFailure(message: "Auf dem Router fehlt der Befehl „ip“. Unterstützt werden Linux-Router.") }
+            guard hasIP else { throw RemoteFailure(message: L("The “ip” command is missing on the router. Linux routers are supported.")) }
             guard !addresses.isEmpty else { throw RemoteFailure.explain(String(decoding: errorText, as: UTF8.self), site.target) }
-            guard addresses.contains(where: { $0.prefix < 32 && CIDR($0.ip, prefix: $0.prefix).contains(site.network.base) || site.network.contains($0.ip) }) else { throw RemoteFailure(message: "Der Router steht selbst nicht im Netz \(site.network).") }
+            guard addresses.contains(where: { $0.prefix < 32 && CIDR($0.ip, prefix: $0.prefix).contains(site.network.base) || site.network.contains($0.ip) }) else { throw RemoteFailure(message: L("The router itself is not in the network \(site.network).")) }
             return relay ?? false
         }
     }
 
-    /// MAC-Adressen aus Sicht des Routers, nil bei Abbruch oder Verbindungsverlust.
+    /// MAC addresses as seen by the router, nil on cancellation or lost connection.
     func neighborTable(_ cancel: CancelFlag, timeout: Double) -> [Neighbor]? {
         wait(timeout, cancel) { sweepDone }
         return condition.withLock {
@@ -248,7 +248,7 @@ public final class RemoteRouter: @unchecked Sendable {
     }
     var ownAddresses: [IPv4] { condition.withLock { addresses.map(\.ip).filter(site.network.contains) } }
 
-    /// Kanal 0 und 1 sind getrennte Sockets, damit sich Bonjour und UPnP nicht vermischen.
+    /// Channels 0 and 1 are separate sockets so that Bonjour and UPnP do not mix.
     func link(_ channel: Int) -> MulticastLink { Link(self, channel) }
     private final class Link: MulticastLink {
         let router: RemoteRouter, channel: Int
@@ -266,11 +266,11 @@ public final class RemoteRouter: @unchecked Sendable {
         }
     }
 
-    /// Für die Einstellungen: nur anmelden und nachsehen, ohne das Netz abzufragen.
+    /// For the settings: only sign in and look, without querying the network.
     public static func check(_ site: RemoteSite) throws -> String {
         let router = try RemoteRouter(site, ranges: [])
         defer { router.close() }
         let relay = try router.connect(CancelFlag())
-        return relay ? "Verbindung steht. MAC-Adressen und Bonjour-Namen sind verfügbar." : "Verbindung steht. MAC-Adressen sind verfügbar, für Bonjour-Namen fehlt Python 3 auf dem Router."
+        return relay ? L("Connected. MAC addresses and Bonjour names are available.") : L("Connected. MAC addresses are available, but Bonjour names require Python 3 on the router.")
     }
 }

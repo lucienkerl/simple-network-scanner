@@ -5,7 +5,7 @@ import ScanKit
 enum SidebarItem: Hashable {
     case all, new, missing, plugIn, foreign, category(ScanKit.Category)
     var isWatch: Bool { self == .plugIn || self == .foreign }
-    var title: String { switch self { case .all: "Alle Geräte"; case .new: "Neu"; case .missing: "Nicht gefunden"; case .plugIn: "Einsteck-Modus"; case .foreign: "Fremde IP-Adressen"; case .category(let c): c.rawValue } }
+    var title: String { switch self { case .all: L("All Devices"); case .new: L("New"); case .missing: L("Not Found"); case .plugIn: L("Newly Connected"); case .foreign: L("Foreign IP Addresses"); case .category(let c): c.title } }
     var symbol: String { switch self { case .all: "square.grid.2x2"; case .new: "sparkles"; case .missing: "wifi.slash"; case .plugIn: "cable.connector"; case .foreign: "point.3.connected.trianglepath.dotted"; case .category(let c): c.symbol } }
 }
 
@@ -18,7 +18,7 @@ extension ScanKit.Category {
     }
 }
 
-/// Ergebnis eines Bereichs. Bleibt bis zum Beenden der App erhalten, damit man ohne neuen Scan zurückwechseln kann.
+/// Result for one range. Kept until the app quits so you can switch back without scanning again.
 struct StoredScan: Identifiable {
     let id: UUID
     let range: String
@@ -33,7 +33,7 @@ struct StoredScan: Identifiable {
     var selection: Set<IPv4> = []
 
     var networks: Set<String> { Set(devices.values.map(\.network)) }
-    /// Gleicher Bereich im selben Netz. 192.168.1.0/24 an zwei Orten sind zwei Einträge.
+    /// Same range in the same network. 192.168.1.0/24 at two locations makes two entries.
     func covers(_ other: IntervalSet, _ nets: Set<String>) -> Bool { addresses == other && (nets.isEmpty || networks.isEmpty || !nets.isDisjoint(with: networks)) }
 }
 
@@ -41,23 +41,23 @@ struct ServiceCount: Identifiable { let name: String; let ports: String; let cou
 
 @MainActor @Observable
 final class AppModel {
-    // Eingaben
+    // Input
     private(set) var adapters: [NetworkAdapter] = []
     private(set) var selectedAdapters: Set<String> = []
     var rangeText = ""
     var extraPortsText = ""
     var query = ""
     var sidebar: SidebarItem? = .all { didSet {
-        // Beide Betriebsarten laufen nur, solange ihre Seite offen ist.
+        // Both modes only run while their page is open.
         if sidebar != .plugIn { plugIn.stop() }
         if sidebar != .foreign { foreign.stop() }
     } }
     @ObservationIgnored private(set) lazy var plugIn = WatchModel(.plugIn, app: self)
     @ObservationIgnored private(set) lazy var foreign = WatchModel(.foreign, app: self)
     var watch: WatchModel? { switch sidebar { case .plugIn: plugIn; case .foreign: foreign; default: nil } }
-    /// Freigabe für Rohpakete, gilt bis zum Beenden der App.
+    /// Permission to read raw packets, valid until the app quits.
     var packetAccess: PacketAccess?
-    /// Geräte mit fremder Adresse aus dieser Sitzung. Der Einsteck-Modus meldet sie nicht als neu.
+    /// Devices with a foreign address seen in this session. Plug-in mode does not report them as new.
     var foreignMACs: Set<String> = []
     var filters: [String] = []
     var matchAll = false
@@ -67,10 +67,10 @@ final class AppModel {
 
     enum SettingsTab { case ports, sites, history }
     var settingsTab = SettingsTab.ports
-    /// Schlüssel ist das Netz, z. B. „192.168.50.0/24“.
+    /// Keyed by network, e.g. "192.168.50.0/24".
     private(set) var sites: [String: SiteEntry] = [:]
 
-    // Ergebnis
+    // Results
     private(set) var devices: [IPv4: Device] = [:]
     private(set) var isScanning = false
     private(set) var hasScanned = false
@@ -84,9 +84,9 @@ final class AppModel {
     private(set) var scans: [StoredScan] = []
     private(set) var shownScan: UUID?
     private(set) var shownRange = ""
-    /// Fortschritt laufender Portprüfungen je Gerät.
+    /// Progress of running port checks per device.
     private(set) var sweeps: [String: Double] = [:]
-    /// Kurze Rückmeldung in der Statuszeile.
+    /// Short feedback in the status bar.
     private(set) var notice: String?
     var errorMessage: String?
     var largeScanWarning: String?
@@ -107,7 +107,7 @@ final class AppModel {
         let note: String?
         var id: IPv4 { device.ip }
         var ip: IPv4 { device.ip }
-        var vendor: String { device.vendor ?? (device.isRandomMAC ? "Private Adresse" : "") }
+        var vendor: String { device.vendor ?? (device.isRandomMAC ? L("Private address") : "") }
         var mac: String { device.mac ?? "" }
     }
 
@@ -118,7 +118,7 @@ final class AppModel {
         Task { await refreshAdapters() }
     }
 
-    // MARK: Adapter und Bereich
+    // MARK: Adapters and range
 
     func refreshAdapters() async {
         guard !isScanning else { return }
@@ -147,20 +147,20 @@ final class AppModel {
         showStoredSuggestion()
     }
 
-    // MARK: Standorte
+    // MARK: Sites
 
     var siteAdapters: [NetworkAdapter] {
         var seen = Set<CIDR>()
         return adapters.filter { !$0.isLocal && seen.insert($0.network).inserted }.sorted { $0.note.localizedStandardCompare($1.note) == .orderedAscending }
     }
-    /// Ohne eigene Eingabe wird der Name des Routers im Tailnet vorgeschlagen, eingeschaltet ist der Standort damit nicht.
+    /// Without user input the router's tailnet name is suggested. That alone does not enable the site.
     func site(_ a: NetworkAdapter) -> SiteEntry { sites[a.network.description] ?? SiteEntry(target: a.routerName ?? "", enabled: false) }
     func setSite(_ a: NetworkAdapter, _ entry: SiteEntry) { sites[a.network.description] = entry; save(sites, "sites.json") }
     func hasSite(for d: Device) -> Bool { siteAdapters.contains { $0.network.contains(d.ip) && site($0).enabled } }
 
-    // MARK: Frühere Ergebnisse
+    // MARK: Earlier results
 
-    /// Zeigt ein früheres Ergebnis, ohne neu zu scannen.
+    /// Shows an earlier result without scanning again.
     func show(_ scan: StoredScan) {
         guard !isScanning, scan.id != shownScan else { return }
         keepSelection()
@@ -188,9 +188,9 @@ final class AppModel {
     private func keepSelection() { if let i = scans.firstIndex(where: { $0.id == shownScan }) { scans[i].selection = selection } }
 
     var adapterLabel: String {
-        // Systemnamen wie „Thunderbolt-Ethernet-Steckplatz 2, Anschluss 3“ sind für die Symbolleiste zu lang. Das Menü zeigt sie vollständig.
-        let names = adapters.filter { selectedAdapters.contains($0.id) }.map { $0.isWireless ? "WLAN" : $0.name.count > 20 && $0.name.contains("Ethernet") ? "Ethernet" : $0.name }
-        guard let first = names.first else { return "Kein Netz" }
+        // System names such as "Thunderbolt Ethernet Slot 2, Port 3" are too long for the toolbar. The menu shows them in full.
+        let names = adapters.filter { selectedAdapters.contains($0.id) }.map { $0.isWireless ? L("Wi-Fi") : $0.name.count > 20 && $0.name.contains("Ethernet") ? "Ethernet" : $0.name }
+        guard let first = names.first else { return L("No Network") }
         return names.count > 1 ? "\(first) + \(names.count - 1)" : first
     }
 
@@ -206,10 +206,10 @@ final class AppModel {
             extra = try InputParser.ports(extraPortsText)
         } catch { errorMessage = error.localizedDescription; return }
         if !confirmed, addresses.count > 4096 || extra.count > 2000 {
-            largeScanWarning = "\(addresses.count.formatted()) Adressen und \(extra.count.formatted()) zusätzliche Ports können mehrere Minuten dauern."
+            largeScanWarning = L("\(addresses.count.formatted()) addresses and \(extra.count.formatted()) additional ports can take several minutes.")
             return
         }
-        // Ausgewählte Adapter haben Vorrang, die übrigen helfen bei von Hand eingetragenen Bereichen.
+        // Selected adapters take priority, the others help with ranges entered by hand.
         let ordered = adapters.filter { selectedAdapters.contains($0.id) } + adapters.filter { !selectedAdapters.contains($0.id) }
         let config = ScanConfiguration(addresses: addresses, adapters: ordered, ports: portEntries, extraPorts: extra,
                                        sites: siteAdapters.compactMap { a in let s = site(a); return s.enabled ? RemoteSite(network: a.network, target: s.target) : nil })
@@ -222,7 +222,7 @@ final class AppModel {
         keepSelection()
         if !needsPermission { keptSelection = selection }
         shownScan = nil; shownRange = rangeText.trimmingCharacters(in: .whitespaces)
-        isScanning = true; hasScanned = true; progress = 0; phase = "Suche Geräte"; devices = [:]
+        isScanning = true; hasScanned = true; progress = 0; phase = L("Looking for devices"); devices = [:]
         scannedPorts = config.allPorts
 
         let timer = Task { [weak self] in
@@ -244,7 +244,7 @@ final class AppModel {
     func stop() {
         cancelFlag?.cancel()
         if needsPermission { needsPermission = false; isScanning = false; hasScanned = false; if let last = scans.last { show(last) } }
-        phase = "Wird gestoppt"
+        phase = L("Stopping")
     }
 
     private func apply(_ batch: EventBuffer.Batch, _ id: Int) {
@@ -258,7 +258,7 @@ final class AppModel {
         guard id == scanID, isScanning else { return }
         isScanning = false
         if denied {
-            // Beim ersten Start fragt macOS gerade nach der Erlaubnis. Danach soll der Scan von selbst weiterlaufen.
+            // On first launch macOS is asking for permission right now. The scan should then continue on its own.
             needsPermission = true; isScanning = true; devices = [:]
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
@@ -281,10 +281,10 @@ final class AppModel {
         baseline = result.compactMap { history.baseline($0.network) }.max()
         save(history, "history.json")
         let time = started.formatted(date: .omitted, time: .shortened)
-        let count = config.addresses.count == 1 ? "1 Adresse" : "\(config.addresses.count.formatted()) Adressen"
-        summary = cancelled ? "Scan um \(time) gestoppt" : "\(count) um \(time) in \(Int(Date().timeIntervalSince(started).rounded())) Sekunden gescannt"
-        if !siteFailures.isEmpty { summary += ". Router nicht gefragt, " + siteFailures.joined(separator: " ") }
-        // Ein abgebrochener Scan überschreibt kein vollständiges Ergebnis.
+        let count = config.addresses.count == 1 ? L("1 address") : L("\(config.addresses.count.formatted()) addresses")
+        summary = cancelled ? L("Scan stopped at \(time)") : L("\(count) scanned at \(time) in \(Int(Date().timeIntervalSince(started).rounded())) seconds")
+        if !siteFailures.isEmpty { summary += L(". Router not queried, ") + siteFailures.joined(separator: " ") }
+        // A cancelled scan does not overwrite a complete result.
         if index == nil || !cancelled {
             let scan = StoredScan(id: index.map { scans[$0].id } ?? UUID(), range: shownRange, addresses: config.addresses, adapters: selectedAdapters, devices: devices,
                                   ports: config.allPorts, summary: summary, baseline: baseline, date: started, isComplete: !cancelled, selection: selection)
@@ -293,13 +293,13 @@ final class AppModel {
         }
     }
 
-    /// Übernimmt ein einzeln untersuchtes Gerät in den Verlauf und in passende Ergebnisse.
+    /// Adds a single examined device to the history and to matching results.
     func absorb(_ found: Device, _ addresses: IntervalSet) -> Device {
         history.record([found], addresses: addresses, completed: false)
         let d = history.completed(found)
         save(history, "history.json")
         for i in scans.indices where scans[i].addresses.contains(d.ip.raw) && scans[i].networks.contains(d.network) {
-            // Ein Gerät mit neuer Adresse soll nicht doppelt in der Liste stehen.
+            // A device with a new address must not appear twice in the list.
             scans[i].devices = scans[i].devices.filter { $0.value.key != d.key || $0.key == d.ip }
             scans[i].devices[d.ip] = d
             if scans[i].id == shownScan { devices = scans[i].devices }
@@ -307,7 +307,7 @@ final class AppModel {
         return d
     }
 
-    // MARK: Anzeige
+    // MARK: Display
 
     func name(_ d: Device) -> String { history.known(d)?.customName ?? history.completed(d).name }
     private func matches(_ item: SidebarItem, _ d: Device) -> Bool {
@@ -315,7 +315,7 @@ final class AppModel {
     }
     func count(_ item: SidebarItem) -> Int { item == .missing ? missing.count : devices.values.count { matches(item, $0) } }
 
-    /// „port:502“ im Suchfeld wird als Portfilter gelesen.
+    /// "port:502" in the search field is treated as a port filter.
     private var parsedQuery: (text: String, port: String?) {
         guard let match = query.firstMatch(of: /(?i)port:\s*(\d*)/) else { return (query.trimmingCharacters(in: .whitespaces), nil) }
         let port = String(match.1)
@@ -350,7 +350,7 @@ final class AppModel {
     }
 
     func toggleFilter(_ f: String) { if let i = filters.firstIndex(of: f) { filters.remove(at: i) } else { filters.append(f) } }
-    /// Gefilterte Ports, die beim letzten Scan gar nicht geprüft wurden.
+    /// Filtered ports that the last scan did not check at all.
     var unscannedPorts: [String] { activeFilters.filter { f in UInt32(f).map { !scannedPorts.contains($0) } ?? false } }
     func scanMissingPorts() {
         let missing = unscannedPorts.filter { !((try? InputParser.ports(extraPortsText))?.contains(UInt32($0)!) ?? false) }
@@ -358,7 +358,7 @@ final class AppModel {
         startScan()
     }
 
-    // MARK: Aktionen
+    // MARK: Actions
 
     func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
     func open(_ d: Device, _ port: OpenPort? = nil) { if let port = port ?? d.primaryPort, let url = d.url(for: port) { NSWorkspace.shared.open(url) } }
@@ -366,7 +366,7 @@ final class AppModel {
     func clearHistory() { history.clear(); baseline = nil; save(history, "history.json") }
     func setNote(_ d: Device, to text: String) {
         history.setNote(d, to: text)
-        // Beim Tippen nicht nach jedem Zeichen auf die Platte schreiben.
+        // Do not write to disk after every keystroke.
         noteSave?.cancel()
         noteSave = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
@@ -380,7 +380,7 @@ final class AppModel {
         Task { [weak self] in try? await Task.sleep(for: .seconds(8)); if self?.notice == text { self?.notice = nil } }
     }
 
-    // MARK: Fehlende Geräte und Wake-on-LAN
+    // MARK: Missing devices and Wake-on-LAN
 
     var missing: [ScanHistory.Missing] {
         guard !isScanning, let scan = scans.first(where: { $0.id == shownScan }), scan.isComplete else { return [] }
@@ -395,12 +395,12 @@ final class AppModel {
         Task {
             do {
                 try await Task.detached { for (_, mac, ip) in valid { try WakeOnLAN.wake(mac: mac, lastIP: ip, adapters: adapters) } }.value
-                show(notice: valid.count == 1 ? "Weckpaket an \(valid[0].0) gesendet. Der Start kann eine Minute dauern." : "Weckpakete an \(valid.count) Geräte gesendet. Der Start kann eine Minute dauern.")
+                show(notice: valid.count == 1 ? L("Wake-up packet sent to \(valid[0].0). Starting up can take a minute.") : L("Wake-up packets sent to \(valid.count) devices. Starting up can take a minute."))
             } catch { errorMessage = error.localizedDescription }
         }
     }
 
-    // MARK: Alle Ports prüfen
+    // MARK: Check all ports
 
     private func sweepKey(_ d: Device) -> String { d.network + "|" + d.ip.description }
     func sweepProgress(_ d: Device) -> Double? { sweeps[sweepKey(d)] }
@@ -426,7 +426,7 @@ final class AppModel {
                 for w in [plugIn, foreign] { if let x = apply(w.device(d.mac)) { w.update(x) } }
                 for i in scans.indices { scans[i].devices[d.ip] = apply(scans[i].devices[d.ip]) }
                 let added = ports.count { !before.contains($0.number) }
-                show(notice: "\(name(d)): \(added == 0 ? "keine weiteren offenen Ports" : added == 1 ? "1 weiterer offener Port" : "\(added) weitere offene Ports")")
+                show(notice: "\(name(d)): \(added == 0 ? L("no other open ports") : added == 1 ? L("1 more open port") : L("\(added) more open ports"))")
             }
         }
         thread.stackSize = 1 << 20
@@ -440,45 +440,45 @@ final class AppModel {
         guard !rows.isEmpty else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
-        panel.nameFieldStringValue = "Netzwerkscan \(shownRange.replacingOccurrences(of: "/", with: "-")) \(Date().formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())).csv"
-        panel.message = "Exportiert die \(rows.count) angezeigten Geräte."
+        panel.nameFieldStringValue = L("Network Scan \(shownRange.replacingOccurrences(of: "/", with: "-")) \(Date().formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())).csv")
+        panel.message = L("Exports the \(rows.count) devices shown.")
         panel.begin { [weak self] answer in
             guard answer == .OK, let url = panel.url, let self else { return }
-            do { try csv(rows).write(to: url, options: .atomic); show(notice: "\(rows.count) Geräte nach \(url.lastPathComponent) exportiert") }
-            catch { errorMessage = "Export fehlgeschlagen: \(error.localizedDescription)" }
+            do { try csv(rows).write(to: url, options: .atomic); show(notice: L("\(rows.count) devices exported to \(url.lastPathComponent)")) }
+            catch { errorMessage = L("Export failed: \(error.localizedDescription)") }
         }
     }
 
     func csv(_ rows: [Row]) -> Data {
         let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd HH:mm:ss" // Ortszeit
+        format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd HH:mm:ss" // Local time
         func date(_ d: Date?) -> String { d.map(format.string) ?? "" }
-        let head = ["IP-Adresse", "Name", "Geräteart", "Modell", "Firmware", "Hersteller", "MAC-Adresse", "Offene Ports", "Neu", "Notiz", "Zuerst gesehen", "Zuletzt gesehen"]
+        let head = [L("IP Address"), "Name", L("Device Type"), L("Model"), "Firmware", L("Vendor"), L("MAC Address"), L("Open Ports"), L("New"), L("Note"), L("First Seen"), L("Last Seen")]
         let body = rows.map { r -> [String] in
             let d = r.device, known = history.known(d)
             return [d.ip.description, r.name, d.kind, d.model ?? "", d.firmware ?? "", d.vendor ?? "", d.mac ?? "", d.ports.map { $0.service.hasPrefix("Port ") ? "\($0.number)" : "\($0.number) \($0.service)" }.joined(separator: ", "),
-                    r.isNew ? "ja" : "nein", known?.note ?? "", date(known?.firstSeen), date(known?.lastSeen)]
+                    r.isNew ? L("yes") : L("no"), known?.note ?? "", date(known?.firstSeen), date(known?.lastSeen)]
         }
-        // Excel erwartet dort ein Semikolon, wo das Komma Dezimalzeichen ist.
+        // Excel expects a semicolon where the comma is the decimal separator.
         return CSV.make([head] + body, separator: Locale.current.decimalSeparator == "," ? ";" : ",")
     }
 
     func openPrivacySettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")!) }
 
-    // MARK: Speichern
+    // MARK: Storage
 
     private static func file(_ name: String) -> URL {
-        let folder = URL.applicationSupportDirectory.appending(path: "Netzwerkscanner")
+        let folder = URL.applicationSupportDirectory.appending(path: "Netzwerkscanner") // Original name, keeps existing data
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: name)
     }
     private static func load<T: Decodable>(_ name: String) -> T? { (try? Data(contentsOf: file(name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
     private func save<T: Encodable>(_ value: T, _ name: String) {
-        do { try JSONEncoder().encode(value).write(to: Self.file(name), options: .atomic) } catch { errorMessage = "Speichern fehlgeschlagen: \(error.localizedDescription)" }
+        do { try JSONEncoder().encode(value).write(to: Self.file(name), options: .atomic) } catch { errorMessage = L("Saving failed: \(error.localizedDescription)") }
     }
 }
 
-/// Sammelt Ereignisse vom Scan-Thread, damit die Oberfläche nur wenige Male pro Sekunde neu zeichnet.
+/// Collects events from the scan thread so that the UI redraws only a few times per second.
 final class EventBuffer: @unchecked Sendable {
     struct Batch { var devices: [IPv4: Device] = [:]; var progress: (Double, String)?; var denied = false; var siteFailures: [String] = [] }
     private let lock = NSLock()

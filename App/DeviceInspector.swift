@@ -19,25 +19,25 @@ struct DeviceInspector: View {
                 HStack {
                     Text(device.ip.description).font(.title2.weight(.semibold)).monospacedDigit().textSelection(.enabled)
                     Spacer()
-                    Button(copied ? "Kopiert" : "Kopieren") {
+                    Button(copied ? L("Copied") : L("Copy")) {
                         model.copy(device.ip.description); copied = true
                         Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
                     }
                 }.padding(10).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
 
                 HStack {
-                    if let port = device.primaryPort { Button { model.open(device, port) } label: { Text(port.openWith.isWeb ? "Weboberfläche" : "\(port.service) öffnen").frame(maxWidth: .infinity) } }
-                    Button { model.renaming = device } label: { Text("Umbenennen").frame(maxWidth: .infinity) }.disabled(model.isScanning)
+                    if let port = device.primaryPort { Button { model.open(device, port) } label: { Text(port.openWith.isWeb ? L("Web Interface") : L("Open \(port.service)")).frame(maxWidth: .infinity) } }
+                    Button { model.renaming = device } label: { Text(L("Rename")).frame(maxWidth: .infinity) }.disabled(model.isScanning)
                 }.controlSize(.large)
 
-                section("Erkannt an") {
+                section(L("Identified By")) {
                     ForEach(device.evidence, id: \.self) { text in
                         Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "checkmark").foregroundStyle(.green).fontWeight(.semibold) }
                     }
-                    if device.evidence.isEmpty { Text("Wird noch untersucht").foregroundStyle(.secondary) }
+                    if device.evidence.isEmpty { Text(L("Still being examined")).foregroundStyle(.secondary) }
                 }
-                section("Offene Ports") {
-                        if device.ports.isEmpty { Text(device.fullPortScan == nil ? "Keiner der geprüften Ports ist offen" : "Kein Port ist offen").foregroundStyle(.secondary) }
+                section(L("Open Ports")) {
+                        if device.ports.isEmpty { Text(device.fullPortScan == nil ? L("None of the checked ports is open") : L("No open ports")).foregroundStyle(.secondary) }
                         ForEach(device.ports, id: \.number) { port in
                             HStack(alignment: .firstTextBaseline) {
                                 Text(String(port.number)).monospacedDigit().frame(width: 44, alignment: .leading)
@@ -46,27 +46,27 @@ struct DeviceInspector: View {
                                     if let detail = port.detail, !detail.isEmpty { Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
                                 }
                                 Spacer()
-                                if port.openWith != .none { Button("Öffnen", systemImage: "arrow.up.forward.square") { model.open(device, port) }.labelStyle(.iconOnly).buttonStyle(.borderless).help("\(port.service) öffnen") }
+                                if port.openWith != .none { Button(L("Open"), systemImage: "arrow.up.forward.square") { model.open(device, port) }.labelStyle(.iconOnly).buttonStyle(.borderless).help(L("Open \(port.service)")) }
                             }
                         }
                         PortSweepControl(device: device)
                 }
-                if model.history.known(device) != nil { section("Notiz") { NoteField(device: device).id(device.network + device.key) } }
+                if model.history.known(device) != nil { section(L("Note")) { NoteField(device: device).id(device.network + device.key) } }
                 if device.model != nil || device.firmware != nil {
-                    section("Produkt") {
-                        if let text = device.model { fact("Modell", text) }
+                    section(L("Product")) {
+                        if let text = device.model { fact(L("Model"), text) }
                         if let text = device.firmware { fact("Firmware", text) }
                     }
                 }
-                section("Netzwerk") {
-                    fact("MAC", device.mac ?? "Nicht sichtbar")
+                section(L("Network")) {
+                    fact("MAC", device.mac ?? L("Not visible"))
                     if device.mac == nil, device.network.hasPrefix("vpn "), !model.hasSite(for: device) {
-                        SettingsLink { Text("Über Subnet-Router ermitteln …") }.simultaneousGesture(TapGesture().onEnded { model.settingsTab = .sites })
+                        SettingsLink { Text(L("Get from Subnet Router…")) }.simultaneousGesture(TapGesture().onEnded { model.settingsTab = .sites })
                     }
-                    fact("Hersteller", device.vendor ?? (device.isRandomMAC ? "Private Adresse" : "Unbekannt"))
+                    fact(L("Vendor"), device.vendor ?? (device.isRandomMAC ? L("Private address") : L("Unknown")))
                     fact("Adapter", device.adapter)
-                    if let latency = device.latency { fact("Antwortzeit", "\((latency * 1000).formatted(.number.precision(.fractionLength(latency < 0.01 ? 1 : 0)))) ms") }
-                    if let known = model.history.known(device) { fact("Zuerst gesehen", known.firstSeen.formatted(date: .abbreviated, time: .shortened)) }
+                    if let latency = device.latency { fact(L("Response Time"), "\((latency * 1000).formatted(.number.precision(.fractionLength(latency < 0.01 ? 1 : 0)))) ms") }
+                    if let known = model.history.known(device) { fact(L("First Seen"), known.firstSeen.formatted(date: .abbreviated, time: .shortened)) }
                 }
             }.padding(16)
         }
@@ -91,15 +91,15 @@ private struct PortSweepControl: View {
         if let progress = model.sweepProgress(device) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    ProgressView(value: progress).accessibilityLabel("Portprüfung")
-                    Button("Stoppen", systemImage: "xmark.circle.fill") { model.cancelSweep(device) }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Portprüfung stoppen")
+                    ProgressView(value: progress).accessibilityLabel(L("Port check"))
+                    Button(L("Stop Check"), systemImage: "xmark.circle.fill") { model.cancelSweep(device) }.labelStyle(.iconOnly).buttonStyle(.borderless).help(L("Stop the port check"))
                 }
-                Text("Prüfe alle Ports, \(progress.formatted(.percent.precision(.fractionLength(0))))").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                Text(L("Checking all ports, \(progress.formatted(.percent.precision(.fractionLength(0))))")).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }.padding(.top, 2)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Button("Alle Ports prüfen") { model.sweep(device) }.disabled(model.isScanning).help("Prüft alle 65.535 TCP-Ports dieses Geräts")
-                if let date = device.fullPortScan { Text("Alle Ports geprüft um \(date.formatted(date: .omitted, time: .shortened))").font(.callout).foregroundStyle(.secondary) }
+                Button(L("Check All Ports")) { model.sweep(device) }.disabled(model.isScanning).help(L("Checks all 65,535 TCP ports of this device"))
+                if let date = device.fullPortScan { Text(L("All ports checked at \(date.formatted(date: .omitted, time: .shortened))")).font(.callout).foregroundStyle(.secondary) }
             }.padding(.top, 2)
         }
     }
@@ -110,7 +110,7 @@ private struct NoteField: View {
     let device: Device
     @State private var text = ""
     var body: some View {
-        TextField("Notiz", text: $text, prompt: Text("z. B. Standort oder Zweck"), axis: .vertical).lineLimit(2...8).textFieldStyle(.roundedBorder)
+        TextField(L("Note"), text: $text, prompt: Text(L("e.g. location or purpose")), axis: .vertical).lineLimit(2...8).textFieldStyle(.roundedBorder)
             .onAppear { text = model.history.known(device)?.note ?? "" }
             .onChange(of: text) { if text != model.history.known(device)?.note ?? "" { model.setNote(device, to: text) } }
             .onDisappear { model.saveNotes() }

@@ -1,12 +1,12 @@
 import Foundation
 
-/// Untersucht, was hinter einem offenen Port steckt.
+/// Examines what is behind an open port.
 enum PortInspector {
-    /// Übliche Belegung. Nur ein Hinweis, denn auf jedem Port kann alles laufen.
+    /// Usual assignment. Only a hint, since anything can run on any port.
     static let usual: [UInt16: String] = [
-        21: "FTP", 23: "Telnet", 25: "SMTP", 110: "POP3", 111: "RPC", 135: "Windows RPC", 139: "NetBIOS", 143: "IMAP", 389: "LDAP", 515: "LPD-Druck", 548: "AFP", 587: "SMTP", 873: "rsync", 993: "IMAPS",
-        1400: "Sonos", 1880: "Node-RED", 2049: "NFS", 2375: "Docker", 3000: "Grafana", 3306: "MySQL", 3493: "NUT (USV)", 4840: "OPC UA", 5060: "SIP", 5353: "mDNS", 5357: "Windows-Gerätesuche", 5432: "PostgreSQL",
-        6379: "Redis", 6668: "Tuya", 7000: "AirPlay", 8086: "InfluxDB", 8291: "MikroTik WinBox", 8554: "RTSP", 8581: "Homebridge", 9090: "Prometheus oder Cockpit", 9443: "Portainer", 32400: "Plex", 44818: "EtherNet/IP",
+        21: "FTP", 23: "Telnet", 25: "SMTP", 110: "POP3", 111: "RPC", 135: "Windows RPC", 139: "NetBIOS", 143: "IMAP", 389: "LDAP", 515: L("LPD printing"), 548: "AFP", 587: "SMTP", 873: "rsync", 993: "IMAPS",
+        1400: "Sonos", 1880: "Node-RED", 2049: "NFS", 2375: "Docker", 3000: "Grafana", 3306: "MySQL", 3493: "NUT (USV)", 4840: "OPC UA", 5060: "SIP", 5353: "mDNS", 5357: L("Windows device discovery"), 5432: "PostgreSQL",
+        6379: "Redis", 6668: "Tuya", 7000: "AirPlay", 8086: "InfluxDB", 8291: "MikroTik WinBox", 8554: "RTSP", 8581: "Homebridge", 9090: L("Prometheus or Cockpit"), 9443: "Portainer", 32400: "Plex", 44818: "EtherNet/IP",
         47808: "BACnet", 49152: "UPnP", 62078: "iPhone-Sync", 102: "Siemens S7", 20000: "DNP3", 2404: "IEC 60870-5-104", 502: "Modbus"
     ]
 
@@ -32,15 +32,15 @@ enum PortInspector {
         }
     }
 
-    /// Für Ports ohne Eintrag in der Portliste: erst zuhören, dann eine Weboberfläche versuchen.
+    /// For ports not in the port list: listen first, then try a web page.
     static func explore(_ port: inout OpenPort, _ ip: IPv4, interface: UInt32?, _ f: inout Findings) {
-        let hint = usual[port.number].map { "Üblich für \($0)" }
+        let hint = usual[port.number].map { L("Usually \($0)") }
         let hello = greeting(ip, port.number, interface)
         if let text = sshBanner(hello) { port.service = "SSH"; port.openWith = port.number == 22 ? .ssh : .none; port.detail = text; return }
         let line = String(decoding: hello.prefix(200), as: UTF8.self).split(whereSeparator: \.isNewline).first.map { $0.filter { $0.isASCII && !($0.asciiValue! < 32) }.trimmingCharacters(in: .whitespaces) } ?? ""
         let isText = !hello.contains { $0 < 9 || $0 > 13 && $0 < 32 || $0 > 126 }
-        if isText, line.count >= 4 { port.detail = String(line.prefix(80)); if line.hasPrefix("RFB ") { port.service = "Bildschirmfreigabe"; port.openWith = .vnc }; return }
-        // Diese Dienste sprechen kein HTTP und sollen keine fremden Anfragen bekommen.
+        if isText, line.count >= 4 { port.detail = String(line.prefix(80)); if line.hasPrefix("RFB ") { port.service = L("Screen Sharing"); port.openWith = .vnc }; return }
+        // These services do not speak HTTP and should not receive unrelated requests.
         if [102, 502, 2404, 4840, 20000, 44818, 47808, 9100, 515].contains(port.number) { port.detail = hint; return }
         guard let page = page(ip, port.number, "http"), page.status != 400 || page.title != nil else { port.detail = hint; return }
         f.pages[port.number] = page
@@ -51,7 +51,7 @@ enum PortInspector {
     private static func page(_ ip: IPv4, _ port: UInt16, _ first: String) -> WebPage? {
         let pages = [first, first == "http" ? "https" : "http"].lazy.compactMap { WebProbe.fetch(URL(string: "\($0)://\(ip):\(port)/")!) }
         guard let page = pages.first else { return nil }
-        // „Klartext an HTTPS-Port“ beantworten viele Server mit 400. Dann zählt die verschlüsselte Seite.
+        // Many servers answer "plain text on HTTPS port" with 400. In that case the encrypted page counts.
         if first == "http", page.status == 400, let secure = WebProbe.fetch(URL(string: "https://\(ip):\(port)/")!) { return secure }
         return page
     }
@@ -64,7 +64,7 @@ enum PortInspector {
     }
 }
 
-/// Prüft alle 65.535 TCP-Ports eines einzelnen Geräts. `run` blockiert und gehört auf einen eigenen Thread.
+/// Checks all 65,535 TCP ports of a single device. `run` blocks and belongs on its own thread.
 public final class PortSweep: @unchecked Sendable {
     public let cancel = CancelFlag()
     private let device: Device, adapter: NetworkAdapter?, entries: [PortEntry]
@@ -74,14 +74,14 @@ public final class PortSweep: @unchecked Sendable {
         adapter = adapters.first { $0.name == device.adapter && $0.network.contains(device.ip) } ?? adapters.first { $0.network.contains(device.ip) }
     }
 
-    /// Liefert nil nach einem Abbruch.
+    /// Returns nil after cancellation.
     public func run(progress: @escaping @Sendable (Double) -> Void) -> [OpenPort]? {
         let ip = device.ip, index = adapter?.index, isLocal = adapter?.isLocal ?? false
-        // Mikrocontroller haben nur wenige Verbindungen frei und starten bei zu vielen sonst neu.
+        // Microcontrollers have only a few free connections and reboot if there are too many.
         let isSmall = device.categories.contains(.esp) || device.categories.contains(.modbus) && !device.ports.contains { $0.number == 22 }
         let order = Array(1...1024) + Array(1025...65_535)
         var open: [UInt16] = [], reported = 0.0
-        // Manche Geräte schweigen zu geschlossenen Ports. Dann bestimmt die Wartezeit die Dauer, deshalb richtet sie sich nach der gemessenen Antwortzeit.
+        // Some devices stay silent on closed ports. The timeout then determines the duration, so it follows the measured response time.
         let wait = isLocal ? min(0.8, max(0.35, (device.latency ?? 0.1) * 12)) : min(2, max(0.8, (device.latency ?? 0.3) * 6))
         TCPScanner.run(count: order.count, probe: { Probe(ip: ip, port: UInt16(order[$0]), interface: index) }, parallel: isSmall ? 12 : isLocal ? 500 : 200,
                        timeout: wait, cancel: cancel,
@@ -89,7 +89,7 @@ public final class PortSweep: @unchecked Sendable {
         if cancel.isCancelled { return nil }
 
         let known = Dictionary(device.ports.map { ($0.number, $0) }) { a, _ in a }
-        // Vorher offene Ports bleiben stehen, auch wenn ein einzelner Versuch unter Last verloren ging.
+        // Ports that were open before are kept, even if a single attempt was lost under load.
         let numbers = Set(open).union(known.keys).sorted(), lock = NSLock(), queue = OperationQueue()
         var result = known, done = 0
         queue.maxConcurrentOperationCount = isSmall ? 1 : 8

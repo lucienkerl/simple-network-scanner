@@ -1,11 +1,11 @@
 import SwiftUI
 import ScanKit
 
-/// Ein Durchgang des Einsteck-Modus oder der Suche nach fremden IP-Adressen. Läuft nur, solange die Seite offen ist.
+/// One run of plug-in mode or of the search for foreign IP addresses. Only runs while the page is open.
 @MainActor @Observable
 final class WatchModel {
     enum Phase: Equatable { case idle, authorizing, preparing, watching }
-    /// Vergisst man das Stoppen, endet die Beobachtung von selbst.
+    /// If the user forgets to stop, watching ends on its own.
     static let limit: TimeInterval = 15 * 60
 
     let mode: WatchMode
@@ -13,7 +13,7 @@ final class WatchModel {
     private(set) var phase = Phase.idle
     private(set) var items: [WatchItem] = []
     private(set) var devices: [String: Device] = [:]
-    /// Schon in einem früheren Scan gesehen, mit Datum.
+    /// Already seen in an earlier scan, with date.
     private(set) var known: [String: Date] = [:]
     private(set) var identifying: Set<String> = []
     private(set) var knownCount = 0
@@ -33,23 +33,23 @@ final class WatchModel {
     var isRunning: Bool { phase != .idle }
     var candidates: [NetworkAdapter] { app.adapters.filter { app.selectedAdapters.contains($0.id) && $0.group == .mac } }
 
-    /// Unbekannte Geräte zuerst, darin die neuesten oben.
+    /// Unknown devices first, newest on top.
     var sorted: [WatchItem] {
         func rank(_ i: WatchItem) -> Int { i.reason == .returned || i.localIP != nil ? 2 : known[i.mac] != nil || isUncertain(i) ? 1 : 0 }
         return items.sorted { (rank($0), $1.firstSeen, $0.mac) < (rank($1), $0.firstSeen, $1.mac) }
     }
 
-    /// Fremde Adresse ohne Anmeldung im Netz: vielleicht schon länger da.
+    /// Foreign address without joining the network: may have been there for longer.
     func isUncertain(_ i: WatchItem) -> Bool { mode == .plugIn && i.isForeign && !i.hasAnnounced }
 
     func start(packets: Bool, extra text: String = "") {
         guard !isRunning, !app.isScanning else { return }
         let adapters = candidates
-        guard let first = adapters.first else { app.errorMessage = "Wähle oben einen Netzwerkadapter dieses Macs aus. Hinter Tailscale lassen sich angeschlossene Geräte nicht beobachten."; return }
+        guard let first = adapters.first else { app.errorMessage = L("Choose one of this Mac’s network adapters above. Devices being connected cannot be watched behind Tailscale."); return }
         var extra = IntervalSet()
         if !text.trimmingCharacters(in: .whitespaces).isEmpty {
             do { extra = try InputParser.addresses(text) } catch { app.errorMessage = error.localizedDescription; return }
-            guard extra.count <= 4096 else { app.errorMessage = "Zusätzlich sind höchstens 4.096 Adressen möglich."; return }
+            guard extra.count <= 4096 else { app.errorMessage = L("At most 4,096 additional addresses are possible."); return }
         }
         runID += 1
         let id = runID
@@ -86,7 +86,7 @@ final class WatchModel {
             try? await Task.sleep(for: .seconds(Self.limit))
             guard let self, self.runID == id, self.isRunning else { return }
             self.stop()
-            self.app.show(notice: "Nach 15 Minuten automatisch beendet")
+            self.app.show(notice: L("Ended automatically after 15 minutes"))
         }
     }
 
@@ -109,7 +109,7 @@ final class WatchModel {
         }
     }
 
-    /// Untersucht nur dieses eine Gerät mit denselben Mitteln wie ein normaler Scan.
+    /// Examines only this one device, using the same means as a normal scan.
     private func identify(_ item: WatchItem, _ ip: IPv4, _ id: Int) {
         let mac = item.mac
         identifying.insert(mac)
@@ -125,7 +125,7 @@ final class WatchModel {
                     self.devices[mac] = self.app.absorb(found, addresses)
                     if self.selection == nil, self.known[mac] == nil { self.selection = mac }
                 }
-                // Direkt nach dem Einschalten laufen die Dienste oft noch nicht.
+                // Services are often not running yet right after power-on.
                 self.attempts[mac]?.count += 1
                 guard let count = self.attempts[mac]?.count, count < 3, self.devices[mac]?.ports.isEmpty ?? true else { return }
                 try? await Task.sleep(for: .seconds(10))
@@ -138,8 +138,8 @@ final class WatchModel {
     func device(_ mac: String?) -> Device? { mac.flatMap { devices[$0] }.map { app.devices[$0.ip].flatMap { [mac] d in d.mac == mac ? d : nil } ?? $0 } }
 
     func name(_ item: WatchItem) -> String {
-        if let d = device(item.mac) { let name = app.name(d); if name != "Unbekanntes Gerät" || item.hostName == nil { return name } }
+        if let d = device(item.mac) { let name = app.name(d); if name != L("Unknown device") || item.hostName == nil { return name } }
         let old = app.history.known(mac: item.mac)
-        return old?.customName ?? old?.foundName ?? item.hostName ?? item.vendor.map { "\($0)-Gerät" } ?? "Unbekanntes Gerät"
+        return old?.customName ?? old?.foundName ?? item.hostName ?? item.vendor.map { L("\($0) device") } ?? L("Unknown device")
     }
 }

@@ -50,7 +50,7 @@ enum Net {
         return poll(&p, 1, Int32(max(0, seconds) * 1000)) > 0
     }
 
-    /// 0 = verbindet noch oder verbunden, sonst errno.
+    /// 0 = still connecting or connected, otherwise errno.
     static func connect(_ fd: Int32, _ ip: IPv4, _ port: UInt16) -> Int32 {
         var a = address(ip, port)
         let r = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
@@ -70,7 +70,7 @@ enum Net {
         packet[2] = UInt8(check >> 8); packet[3] = UInt8(check & 255)
         return packet
     }
-    /// Laufnummer der Antwort, sofern sie zu `id` gehört.
+    /// Sequence number of the reply if it belongs to `id`.
     static func echoReply(_ d: [UInt8], id: UInt16) -> UInt16? {
         let h = d.first.map { $0 >> 4 == 4 ? Int($0 & 15) * 4 : 0 } ?? 0
         guard d.count >= h + 8, d[h] == 0, UInt16(d[h + 4]) << 8 | UInt16(d[h + 5]) == id else { return nil }
@@ -90,7 +90,7 @@ enum Net {
     }
 }
 
-/// Kurze TCP-Unterhaltung für Banner und Modbus.
+/// Short TCP conversation for banners and Modbus.
 final class TCPSession {
     private let fd: Int32
     init?(_ ip: IPv4, _ port: UInt16, interface: UInt32?, timeout: Double) {
@@ -117,7 +117,7 @@ struct Probe { let ip: IPv4; let port: UInt16; let interface: UInt32? }
 enum ProbeResult { case open, refused, silent, unreachable }
 
 enum TCPScanner {
-    /// Viele Verbindungsversuche parallel in einem Thread. Jede Verbindung wird sofort wieder geschlossen.
+    /// Many connection attempts in parallel in one thread. Each connection is closed again immediately.
     static func run(count: Int, probe: (Int) -> Probe, parallel: Int, timeout: Double, cancel: CancelFlag,
                     progress: (Int) -> Void, result: (Probe, ProbeResult, Double) -> Void) {
         var polls: [pollfd] = [], jobs: [(Probe, Double)] = [], next = 0, finished = 0
@@ -136,7 +136,7 @@ enum TCPScanner {
             while next < count, polls.count < parallel {
                 let p = probe(next)
                 let fd = Net.open(SOCK_STREAM, interface: p.interface)
-                if fd < 0 { if polls.isEmpty { usleep(20_000) }; break } // Dateilimit: warten, bis Plätze frei sind
+                if fd < 0 { if polls.isEmpty { usleep(20_000) }; break } // File limit: wait until slots are free
                 next += 1
                 let error = Net.connect(fd, p.ip, p.port)
                 if error != 0 { close(fd); finished += 1; result(p, outcome(error), 0); continue }

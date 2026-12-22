@@ -1,6 +1,6 @@
 import Foundation
 
-/// Was ein Gerät über sich selbst verrät. Alle Abfragen lesen nur und senden keine Zugangsdaten.
+/// What a device reveals about itself. All queries are read-only and send no credentials.
 struct ProductInfo: Equatable {
     var kind: String
     var name: String?
@@ -11,7 +11,7 @@ struct ProductInfo: Equatable {
 }
 
 enum Identify {
-    // MARK: Antworten auswerten
+    // MARK: Parse replies
 
     static func normalizedMAC(_ text: String?) -> String? {
         guard let hex = text?.filter(\.isHexDigit).uppercased(), hex.count == 12, hex != "000000000000" else { return nil }
@@ -19,7 +19,7 @@ enum Identify {
     }
 
     private static func object(_ body: String) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any] }
-    /// Werksnamen sagen nichts aus und verdrängen sonst bessere Namen.
+    /// Factory names carry no information and would otherwise displace better names.
     private static func ownName(_ value: Any?, defaults: String...) -> String? {
         guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return defaults.contains { text.caseInsensitiveCompare($0) == .orderedSame } ? nil : String(text.prefix(60))
@@ -35,7 +35,7 @@ enum Identify {
     static func wled(_ body: String) -> ProductInfo? {
         guard let o = object(body), let version = o["ver"] as? String, (o["brand"] as? String) == "WLED" || o["leds"] != nil else { return nil }
         let count = (o["leds"] as? [String: Any])?["count"] as? Int
-        return ProductInfo(kind: count.map { "WLED mit \($0) LEDs" } ?? "WLED", name: ownName(o["name"], defaults: "WLED"), model: (o["arch"] as? String)?.uppercased(), firmware: version, mac: normalizedMAC(o["mac"] as? String), source: "WLED")
+        return ProductInfo(kind: count.map { L("WLED with \($0) LEDs") } ?? "WLED", name: ownName(o["name"], defaults: "WLED"), model: (o["arch"] as? String)?.uppercased(), firmware: version, mac: normalizedMAC(o["mac"] as? String), source: "WLED")
     }
 
     static func tasmota(_ body: String) -> ProductInfo? {
@@ -52,7 +52,7 @@ enum Identify {
         return ProductInfo(kind: "Loxone Miniserver", firmware: version, mac: normalizedMAC(String(snr.1)), source: "Loxone")
     }
 
-    /// Antwort auf „Hello“ der ESPHome-Schnittstelle. Verschlüsselte Geräte antworten anders und liefern hier nichts.
+    /// Reply to the ESPHome API "Hello". Encrypted devices answer differently and yield nothing here.
     static func esphome(_ d: [UInt8]) -> ProductInfo? {
         var i = 0
         func varint() -> Int? {
@@ -71,16 +71,16 @@ enum Identify {
             else { break }
         }
         guard texts[3] != nil || texts[4] != nil else { return nil }
-        return ProductInfo(kind: "ESP mit ESPHome", name: ownName(texts[4]), firmware: texts[3].flatMap { $0.firstMatch(of: #/v?(\d{4}\.[\w.]+)/#).map { String($0.1) } }, source: "ESPHome")
+        return ProductInfo(kind: L("ESP running ESPHome"), name: ownName(texts[4]), firmware: texts[3].flatMap { $0.firstMatch(of: #/v?(\d{4}\.[\w.]+)/#).map { String($0.1) } }, source: "ESPHome")
     }
 
-    // MARK: Abfragen
+    // MARK: Queries
 
     static func esphome(_ ip: IPv4, port: UInt16, interface: UInt32?) -> ProductInfo? {
         TCPSession(ip, port, interface: interface, timeout: 1.5).flatMap { esphome($0.exchange([0, 0, 1], timeout: 1.5) { $0.count > 2 && $0.count >= 3 + Int($0[1]) }) }
     }
 
-    /// Fragt nur nach, wenn es schon einen Hinweis auf das Produkt gibt.
+    /// Only asks if there is already a hint of the product.
     static func web(_ ip: IPv4, _ device: Device, _ f: Findings) -> ProductInfo? {
         guard let port = device.ports.filter({ f.pages[$0.number] != nil }).min(by: { $0.number < $1.number }), let page = f.pages[port.number] else { return nil }
         let base = "\(page.scheme)://\(ip):\(port.number)"
@@ -96,7 +96,7 @@ enum Identify {
         return nil
     }
 
-    /// Hikvision verschlüsselt Modell und Seriennummer im Gerätenamen, z. B. „DS-2CD2386G2-ISU-SL20230101AAWR…“.
+    /// Hikvision encodes model and serial number in the device name, e.g. "DS-2CD2386G2-ISU-SL20230101AAWR…".
     static func hikvisionModel(_ name: String) -> String? {
         guard name.uppercased().hasPrefix("DS-"), let cut = name.range(of: #"20\d{6}[A-Z]{2}"#, options: .regularExpression) else { return nil }
         return String(name[..<cut.lowerBound])
@@ -110,7 +110,7 @@ enum SNMP {
     private static let base: [UInt8] = [0x2B, 6, 1, 2, 1, 1]
 
     private static func tlv(_ type: UInt8, _ body: [UInt8]) -> [UInt8] { [type, UInt8(body.count)] + body }
-    /// Lesende Anfrage nach Beschreibung und Name mit der üblichen Kennung „public“.
+    /// Read-only request for description and name with the usual community "public".
     static let request: [UInt8] = {
         let items = [UInt8(1), 5].flatMap { tlv(0x30, tlv(6, base + [$0, 0]) + [5, 0]) }
         let pdu = tlv(0xA0, tlv(2, [0x2A]) + tlv(2, [0]) + tlv(2, [0]) + tlv(0x30, items))
@@ -153,9 +153,9 @@ public enum WakeOnLAN {
         case invalidMAC, notLocal, blocked
         public var errorDescription: String? {
             switch self {
-            case .invalidMAC: "Für dieses Gerät ist keine feste MAC-Adresse bekannt."
-            case .notLocal: "Wake-on-LAN funktioniert nur in einem Netz, mit dem dieser Mac direkt verbunden ist."
-            case .blocked: "Das Weckpaket konnte nicht gesendet werden. Prüfe die Netzwerkverbindung und den Zugriff auf das lokale Netzwerk in den Systemeinstellungen."
+            case .invalidMAC: L("No permanent MAC address is known for this device.")
+            case .notLocal: L("Wake-on-LAN only works in a network this Mac is directly connected to.")
+            case .blocked: L("The wake-up packet could not be sent. Check the network connection and access to the local network in System Settings.")
             }
         }
     }
@@ -186,7 +186,7 @@ public enum WakeOnLAN {
 // MARK: CSV
 
 public enum CSV {
-    /// UTF-8 mit BOM, damit Excel Umlaute erkennt. Texte aus dem Netz dürfen keine Formeln auslösen.
+    /// UTF-8 with BOM so that Excel recognizes umlauts. Text from the network must not trigger formulas.
     public static func make(_ rows: [[String]], separator: Character) -> Data {
         func field(_ text: String) -> String {
             var t = text

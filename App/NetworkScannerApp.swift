@@ -1,11 +1,12 @@
 import SwiftUI
+import ScanKit
 
 @main
-struct NetzwerkscannerApp: App {
+struct NetworkScannerApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("Netzwerkscanner", id: "main") {
+        Window(L("Network Scanner"), id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 1080, minHeight: 560)
@@ -14,20 +15,20 @@ struct NetzwerkscannerApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Scan") {
-                Button(model.isScanning ? "Scan stoppen" : "Netz scannen") { model.toggleScan() }.keyboardShortcut("r")
-                Button("Vorgeschlagenen Bereich wiederherstellen") { model.resetRange() }.disabled(!model.rangeEdited)
-                Menu("Gescannte Bereiche") {
+                Button(model.isScanning ? L("Stop Scan") : L("Scan Network")) { model.toggleScan() }.keyboardShortcut("r")
+                Button(L("Restore Suggested Range")) { model.resetRange() }.disabled(!model.rangeEdited)
+                Menu(L("Scanned Ranges")) {
                     ForEach(Array(model.scans.enumerated()), id: \.element.id) { index, scan in
                         let item = Toggle(scan.range, isOn: Binding { model.shownScan == scan.id } set: { _ in model.show(scan) })
                         if index < 9 { item.keyboardShortcut(KeyEquivalent(Character(String(index + 1)))) } else { item }
                     }
                 }.disabled(model.scans.isEmpty || model.isScanning)
                 Divider()
-                Button("Einsteck-Modus") { model.sidebar = .plugIn }.keyboardShortcut("k").disabled(model.isScanning)
-                Button("Fremde IP-Adressen suchen") { model.sidebar = .foreign }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(model.isScanning)
+                Button(L("Newly Connected")) { model.sidebar = .plugIn }.keyboardShortcut("k").disabled(model.isScanning)
+                Button(L("Find Foreign IP Addresses")) { model.sidebar = .foreign }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(model.isScanning)
                 Divider()
-                Button("Als CSV exportieren …") { model.exportCSV() }.keyboardShortcut("e").disabled(model.isScanning || model.visible.isEmpty)
-                Button("IP-Adressen der angezeigten Geräte kopieren") { model.copy(model.visible.map(\.ip.description).joined(separator: "\n")) }
+                Button(L("Export as CSV…")) { model.exportCSV() }.keyboardShortcut("e").disabled(model.isScanning || model.visible.isEmpty)
+                Button(L("Copy IP Addresses of Devices Shown")) { model.copy(model.visible.map(\.ip.description).joined(separator: "\n")) }
                     .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(model.visible.isEmpty)
             }
         }

@@ -14,12 +14,12 @@ import Foundation
         #expect(RemoteRouter.parse("N 10.9.0.5 24:6f:28:00:00:01 REACHABLE") == .neighbor(.init(ip: IPv4("10.9.0.5")!, mac: "24:6F:28:00:00:01", isReachable: true)))
         #expect(RemoteRouter.parse("N 10.9.0.5 24:6f:28:00:00:01 STALE") == .neighbor(.init(ip: IPv4("10.9.0.5")!, mac: "24:6F:28:00:00:01", isReachable: false)))
         #expect(RemoteRouter.parse("D 1 10.9.0.5 AQI=") == .datagram(1, IPv4("10.9.0.5")!, [1, 2]))
-        for bad in ["", "N", "N x y z", "D 1 2 3", "Willkommen auf dem Server", "A kaputt"] { #expect(RemoteRouter.parse(bad) == nil) }
+        for bad in ["", "N", "N x y z", "D 1 2 3", "Welcome to the server", "A broken"] { #expect(RemoteRouter.parse(bad) == nil) }
     }
     @Test func failures() {
-        #expect(RemoteFailure.explain("Host key verification failed.\r\n", "r").message.contains("Schlüssel des Routers"))
-        #expect(RemoteFailure.explain("root@r: Permission denied (publickey).", "r").message.contains("abgelehnt"))
-        #expect(RemoteFailure.explain("", "r").message.contains("antwortet nicht"))
+        #expect(RemoteFailure.explain("Host key verification failed.\r\n", "r").message.contains("router’s key"))
+        #expect(RemoteFailure.explain("root@r: Permission denied (publickey).", "r").message.contains("rejected"))
+        #expect(RemoteFailure.explain("", "r").message.contains("does not respond"))
     }
     @Test func shellSyntax() throws {
         for ranges in [[], [IPv4("10.9.0.1")!.raw...IPv4("10.9.0.20")!.raw]] {
@@ -28,21 +28,21 @@ import Foundation
             #expect(p.terminationStatus == 0)
         }
     }
-    /// Läuft nur, wenn ein Testrouter bereitsteht: SCANKIT_SSH="user@host:port|netz|schlüssel|known_hosts"
+    /// Only runs if a test router is available: SCANKIT_SSH="user@host:port|network|key|known_hosts"
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SCANKIT_SSH"] != nil)) func liveRouter() throws {
         let p = ProcessInfo.processInfo.environment["SCANKIT_SSH"]!.split(separator: "|").map(String.init), n = p[1].split(separator: "/")
         let net = CIDR(IPv4(String(n[0]))!, prefix: Int(n[1])!), options = ["-F", "/dev/null", "-i", p[2], "-o", "UserKnownHostsFile=\(p[3])"]
         let begin = Date(), router = try RemoteRouter(RemoteSite(network: net, target: p[0]), ranges: [net.hosts.lowerBound...(net.hosts.lowerBound + 40)], options: options)
         let relay = try router.connect(CancelFlag())
-        print("verbunden nach", Date().timeIntervalSince(begin), "Bonjour:", relay, router.hostName ?? "-", router.ownAddresses)
+        print("connected after", Date().timeIntervalSince(begin), "Bonjour:", relay, router.hostName ?? "-", router.ownAddresses)
         let found = relay ? Multicast.bonjour(router.link(0), seconds: 5, cancel: CancelFlag()) : [:], upnp = relay ? Multicast.ssdp(router.link(1), seconds: 2, cancel: CancelFlag()) : [:]
         let table = router.neighborTable(CancelFlag(), timeout: 20)
-        print("Bonjour", found, "UPnP", upnp, "Nachbarn", table ?? [], Date().timeIntervalSince(begin))
+        print("Bonjour", found, "UPnP", upnp, "Neighbors", table ?? [], Date().timeIntervalSince(begin))
         #expect(table != nil)
         router.close()
         #expect(throws: RemoteFailure.self) { try RemoteRouter(RemoteSite(network: net, target: p[0]), ranges: [], options: ["-F", "/dev/null", "-i", p[2], "-o", "UserKnownHostsFile=/dev/null"]).connect(CancelFlag()) }
     }
-    /// Ganzer Scan über den Testrouter, einmal mit funktionierender und einmal mit abgelehnter Anmeldung.
+    /// Full scan via the test router, once with a working and once with a rejected sign-in.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SCANKIT_SSH"] != nil), arguments: [true, false]) func liveScan(works: Bool) throws {
         let p = ProcessInfo.processInfo.environment["SCANKIT_SSH"]!.split(separator: "|").map(String.init), n = p[1].split(separator: "/")
         let net = CIDR(IPv4(String(n[0]))!, prefix: Int(n[1])!)

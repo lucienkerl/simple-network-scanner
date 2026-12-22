@@ -26,11 +26,11 @@ import Foundation
         var d = DNSMessage.query([(DNSMessage.reverseName(IPv4("10.0.1.87")!), DNSMessage.ptr)], id: 7)
         d[2] = 0x81; d[7] = 1
         d += [0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 60, 0, 9, 3] + Array("esp".utf8) + [3] + Array("lan".utf8) + [0]
-        guard case .ptr(let name)? = DNSMessage.parse(d).first?.value else { Issue.record("kein PTR"); return }
+        guard case .ptr(let name)? = DNSMessage.parse(d).first?.value else { Issue.record("no PTR"); return }
         #expect(name.description == "esp.lan")
     }
     @Test func brokenDNSDoesNotCrash() {
-        #expect(DNSMessage.parse([0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12]).isEmpty) // Schleife
+        #expect(DNSMessage.parse([0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12]).isEmpty) // loop
         var seed = SystemRandomNumberGenerator()
         for _ in 0..<5000 { var d = (0..<Int.random(in: 0...80)).map { _ in UInt8.random(in: 0...255, using: &seed) }; if d.count > 7 { d[2] |= 0x80; d[4] = 0; d[5] = 1; d[6] = 0 }
             _ = DNSMessage.parse(d); _ = NetBIOS.parse(d); _ = Modbus.parse(d) }
@@ -54,11 +54,11 @@ import Foundation
         d.ports = ports.map { OpenPort(number: $0.0, service: $0.1, openWith: .none) }
         return d
     }
-    @Test func esp() { var d = device("24:6F:28:A1:B2:0C", ports: [(6053, "ESPHome")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.esp]); #expect(d.kind == "ESP mit ESPHome") }
+    @Test func esp() { var d = device("24:6F:28:A1:B2:0C", ports: [(6053, "ESPHome")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.esp]); #expect(d.kind == "ESP running ESPHome") }
     @Test func modbus() { var d = device("00:30:DE:42:0B:6A", ports: [(502, "Modbus")]); Classifier.apply(Findings(modbus: .init()), to: &d); #expect(d.categories == [.modbus]) }
-    @Test func nas() { var d = device("00:11:32:7B:90:2D", ports: [(445, "SMB"), (631, "Drucken"), (5001, "Synology DSM")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.computer]); #expect(d.kind == "Synology DSM") }
-    @Test func nodeExporterIsNoPrinter() { var d = device("BC:24:11:00:00:01", ports: [(22, "SSH"), (9100, "Port 9100")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.computer]); #expect(d.kind == "Virtuelle Maschine") }
-    @Test func printer() { var d = device("9C:AE:D3:00:00:01", ports: [(445, "SMB"), (631, "Drucken"), (9100, "Drucken")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.printer]) }
+    @Test func nas() { var d = device("00:11:32:7B:90:2D", ports: [(445, "SMB"), (631, "Printing"), (5001, "Synology DSM")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.computer]); #expect(d.kind == "Synology DSM") }
+    @Test func nodeExporterIsNoPrinter() { var d = device("BC:24:11:00:00:01", ports: [(22, "SSH"), (9100, "Port 9100")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.computer]); #expect(d.kind == "Virtual machine") }
+    @Test func printer() { var d = device("9C:AE:D3:00:00:01", ports: [(445, "SMB"), (631, "Printing"), (9100, "Printing")]); Classifier.apply(Findings(), to: &d); #expect(d.categories == [.printer]) }
     @Test func routedDevices() {
         func routed(_ name: String, _ ports: [(UInt16, String)], title: String? = nil) -> Device {
             var d = Device(ip: IPv4("172.20.30.9")!); d.names = [.dns: name]
@@ -68,11 +68,11 @@ import Foundation
         }
         #expect(routed("USW-48-PoE", [(22, "SSH")]).categories == [.network])
         #expect(routed("U7ProMeeting", [(22, "SSH")]).categories == [.network])
-        #expect(routed("unifi", [(53, "DNS")], title: "UniFi OS").kind == "UniFi-Konsole")
+        #expect(routed("unifi", [(53, "DNS")], title: "UniFi OS").kind == "UniFi console")
         #expect(routed("NVR", [(554, "RTSP"), (5000, "Synology DSM")]).categories == [.computer])
         #expect(routed("cam", [(554, "RTSP")]).categories == [.camera])
         let loxone = routed("ae504F94000002", [(22, "SSH")])
-        #expect(loxone.vendor == "Loxone Electronics" && loxone.categories == [.other] && loxone.kind == "Loxone-Gerät")
+        #expect(loxone.vendor == "Loxone Electronics" && loxone.categories == [.other] && loxone.kind == "Loxone device")
         #expect(routed("DS-2CD2386G2-ISU-SL20230101AAWRFA1234567", [(554, "RTSP")]).vendor == nil)
         #expect(routed("signal-lamp-18", [(22, "SSH")]).categories == [.computer])
     }
@@ -99,15 +99,15 @@ import Foundation
         let a = device("AA", "10.0.0.2"), b = device("BB", "10.0.0.3"), c = device("CC", "10.0.1.9")
         var h = ScanHistory()
         h.record([a], addresses: net, completed: true)
-        #expect(!h.isNew(a)) // erster Scan: kein Vergleich
+        #expect(!h.isNew(a)) // first scan: no comparison
         h.record([a, b, c], addresses: net, completed: true)
-        #expect(h.isNew(b)); #expect(!h.isNew(a)); #expect(!h.isNew(c)) // c liegt außerhalb des bisherigen Bereichs
+        #expect(h.isNew(b)); #expect(!h.isNew(a)); #expect(!h.isNew(c)) // c is outside the range scanned so far
         h.record([a, b], addresses: net, completed: true)
-        #expect(h.isNew(b)) // bleibt in dieser Sitzung neu
+        #expect(h.isNew(b)) // stays new in this session
         var next = try JSONDecoder().decode(ScanHistory.self, from: JSONEncoder().encode(h))
         next.record([a, b, device("AA", "10.0.0.77")], addresses: net, completed: true)
         #expect(!next.isNew(b)); #expect(next.baseline("n") != nil)
-        #expect(!next.isNew(device("AA", "10.0.0.77"))) // neue IP, gleiches Gerät
+        #expect(!next.isNew(device("AA", "10.0.0.77"))) // new IP, same device
     }
     @Test func missingMACIsNotNew() throws {
         let net = try InputParser.addresses("10.0.0.0/24"); var h = ScanHistory()
@@ -115,7 +115,7 @@ import Foundation
         var bare = Device(ip: IPv4("10.0.0.2")!); bare.network = "n"
         h.record([bare], addresses: net, completed: false)
         #expect(!h.isNew(bare)); #expect(h.known(bare) == nil)
-        bare.network = "vpn 10.0.0.0/24" // geroutet: dort zählt die IP
+        bare.network = "vpn 10.0.0.0/24" // routed: the IP counts there
         h.record([], addresses: net, completed: true); h.record([bare], addresses: net, completed: true)
         #expect(h.known(bare) != nil)
     }
@@ -127,8 +127,8 @@ import Foundation
         h = try JSONDecoder().decode(ScanHistory.self, from: JSONEncoder().encode(h))
         h.record([weak], addresses: net, completed: true)
         #expect(h.completed(weak).name == "wled-livingroom")
-        weak.names[.dns] = "neu"
-        #expect(h.completed(weak).name == "neu") // aktueller Name aus dem Netz gewinnt
+        weak.names[.dns] = "new"
+        #expect(h.completed(weak).name == "new") // the current name from the network wins
         #expect(h.completed(device("BB", "10.0.0.3")).names.isEmpty)
     }
     @Test func cancelledScanSetsNoBaseline() throws {
@@ -148,7 +148,7 @@ import Foundation
         #expect(Identify.shelly("<html>") == nil && Identify.shelly(#"{"mac":"E8DB84AABBCC"}"#) == nil)
     }
     @Test func wledTasmotaLoxone() {
-        #expect(Identify.wled(#"{"ver":"0.15.0","leds":{"count":60},"name":"WLED","arch":"esp32","mac":"c8c9a3000001","brand":"WLED"}"#) == ProductInfo(kind: "WLED mit 60 LEDs", model: "ESP32", firmware: "0.15.0", mac: "C8:C9:A3:00:00:01", source: "WLED"))
+        #expect(Identify.wled(#"{"ver":"0.15.0","leds":{"count":60},"name":"WLED","arch":"esp32","mac":"c8c9a3000001","brand":"WLED"}"#) == ProductInfo(kind: "WLED with 60 LEDs", model: "ESP32", firmware: "0.15.0", mac: "C8:C9:A3:00:00:01", source: "WLED"))
         let t = Identify.tasmota(#"{"Status":{"DeviceName":"Pumpe","FriendlyName":["Tasmota"]},"StatusFWR":{"Version":"14.2.0(tasmota)","Hardware":"ESP8266EX"},"StatusNET":{"Mac":"FC:B4:67:00:00:01"}}"#)
         #expect(t?.name == "Pumpe" && t?.firmware == "14.2.0" && t?.mac == "FC:B4:67:00:00:01")
         let l = Identify.loxone(#"{"LL": { "control": "dev/cfg/api", "value": "{'snr': '50:4F:94:00:00:01', 'version':'14.5.12.7'}", "Code": "200"}}"#)
@@ -167,7 +167,7 @@ import Foundation
         let pdu = tlv(0xA2, tlv(2, [42]) + tlv(2, [0]) + tlv(2, [0]) + tlv(0x30, item(1, "USW-48, Switch") + item(5, "keller")))
         let reply = tlv(0x30, tlv(2, [1]) + tlv(4, Array("public".utf8)) + pdu)
         #expect(SNMP.parse(reply) == SNMP.System(description: "USW-48, Switch", name: "keller"))
-        for n in 0..<reply.count { _ = SNMP.parse(Array(reply.prefix(n))) } // abgeschnittene Antworten dürfen nicht abstürzen
+        for n in 0..<reply.count { _ = SNMP.parse(Array(reply.prefix(n))) } // truncated replies must not crash
         #expect(SNMP.parse(SNMP.request) == nil)
     }
     @Test func sunSpec() {
@@ -182,8 +182,8 @@ import Foundation
         #expect(CIDR(IPv4("10.0.1.9")!, prefix: 23).broadcast.description == "10.0.1.255")
     }
     @Test func csv() {
-        let text = String(decoding: CSV.make([["Name", "Notiz"], ["=1+1", "a;b \"c\"\nd"]], separator: ";"), as: UTF8.self)
-        #expect(text == "\u{FEFF}Name;Notiz\r\n'=1+1;\"a;b \"\"c\"\"\nd\"\r\n")
+        let text = String(decoding: CSV.make([["Name", "Note"], ["=1+1", "a;b \"c\"\nd"]], separator: ";"), as: UTF8.self)
+        #expect(text == "\u{FEFF}Name;Note\r\n'=1+1;\"a;b \"\"c\"\"\nd\"\r\n")
     }
     @Test func hikvision() { #expect(Identify.hikvisionModel("DS-2CD2386G2-ISU-SL20230101AAWRAC1234567") == "DS-2CD2386G2-ISU-SL"); #expect(Identify.hikvisionModel("DS-1") == nil) }
 }
@@ -197,7 +197,7 @@ import Foundation
         #expect(h.missing(from: [a], in: net).map(\.note) == ["Keller"])
         let other = try InputParser.addresses("10.0.0.50")
         #expect(h.missing(from: [a, b], in: net).isEmpty && h.missing(from: [a], in: other).isEmpty)
-        // Geroutet: Eine nur manchmal lesbare MAC darf das Gerät nicht neu erscheinen lassen.
+        // Routed: a MAC that is only sometimes readable must not make the device appear new.
         h.record([device(nil, "10.0.0.9", "vpn x")], addresses: net, completed: true)
         let known = device("AA:00:00:00:00:09", "10.0.0.9", "vpn x"); h.record([known], addresses: net, completed: true)
         #expect(!h.isNew(known))
@@ -206,6 +206,6 @@ import Foundation
         var old = Device(ip: IPv4("10.0.0.2")!); old.mac = "AA"; old.fullPortScan = Date()
         old.ports = [22, 80, 1880].map { OpenPort(number: $0, service: "x", openWith: .none) }
         var new = Device(ip: IPv4("10.0.0.7")!); new.mac = "AA"; new.ports = [OpenPort(number: 80, service: "HTTP", openWith: .http)]
-        #expect(new.keepingPorts(of: old, outside: try InputParser.ports("22, 80")).ports.map(\.number) == [80, 1880]) // 22 wurde geprüft und ist zu
+        #expect(new.keepingPorts(of: old, outside: try InputParser.ports("22, 80")).ports.map(\.number) == [80, 1880]) // 22 was checked and is closed
     }
 }

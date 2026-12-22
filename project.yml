@@ -1,11 +1,11 @@
-name: Netzwerkscanner
+name: NetworkScanner
 options:
-  developmentLanguage: de
+  developmentLanguage: en
   deploymentTarget: { macOS: "15.0" }
 packages:
   ScanKit: { path: ScanKit }
 targets:
-  Netzwerkscanner:
+  NetworkScanner:
     type: application
     platform: macOS
     sources: [App]
@@ -13,16 +13,19 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Netzwerkscanner
+        CFBundleDisplayName: Network Scanner
+        LSHasLocalizedDisplayName: true
         CFBundleShortVersionString: "0.4"
         CFBundleVersion: "1"
-        CFBundleLocalizations: [de]
+        CFBundleLocalizations: [en, de]
         LSApplicationCategoryType: public.app-category.utilities
-        NSLocalNetworkUsageDescription: Netzwerkscanner sucht Geräte in deinem Netzwerk und zeigt dir ihre IP-Adressen.
+        NSLocalNetworkUsageDescription: Network Scanner looks for devices on your network and shows their IP addresses.
         NSBonjourServices: [_http._tcp, _esphomelib._tcp, _wled._tcp, _shelly._tcp]
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
     settings:
       base:
+        PRODUCT_NAME: Network Scanner
+        PRODUCT_MODULE_NAME: NetworkScanner
         PRODUCT_BUNDLE_IDENTIFIER: local.netzwerkscanner
         SWIFT_VERSION: "5.0"
         CODE_SIGN_IDENTITY: "-"

@@ -3,8 +3,9 @@ import Darwin
 import SystemConfiguration
 
 public struct NetworkAdapter: Identifiable, Hashable, Sendable {
-    public enum Group: String, Sendable, CaseIterable {
-        case mac = "Dieser Mac", virtual = "Virtuelle Maschinen", vpn = "Tailscale und VPN"
+    public enum Group: Sendable, CaseIterable {
+        case mac, virtual, vpn
+        public var title: String { switch self { case .mac: L("This Mac"); case .virtual: L("Virtual Machines"); case .vpn: L("Tailscale and VPN") } }
     }
     public let id: String
     public let interface: String
@@ -18,9 +19,9 @@ public struct NetworkAdapter: Identifiable, Hashable, Sendable {
     public let router: IPv4?
     public let isPrimary: Bool
     public let isWireless: Bool
-    /// Name des Subnet-Routers im Tailnet, Vorschlag für SSH.
+    /// Name of the subnet router in the tailnet, suggested for SSH.
     public var routerName: String? = nil
-    /// Direkt verbunden, ARP und Multicast funktionieren.
+    /// Directly connected, ARP and multicast work.
     public var isLocal: Bool { group != .vpn }
 }
 
@@ -28,7 +29,7 @@ struct ARPEntry { let mac: String; let interface: UInt32 }
 struct Route { let destination: CIDR; let gateway: IPv4?; let interface: UInt32 }
 
 public enum SystemNetwork {
-    // MARK: Adapter
+    // MARK: Adapters
 
     public static func adapters() -> [NetworkAdapter] {
         var pointer: UnsafeMutablePointer<ifaddrs>?
@@ -67,7 +68,7 @@ public enum SystemNetwork {
                 if isTailscale, routerNames == nil { routerNames = tailscaleRouters() }
                 let nets = Set(routes.filter { $0.interface == index && (16...30).contains($0.destination.prefix) && $0.destination.base.isPrivate }.map(\.destination))
                 for net in nets.sorted(by: { $0.base < $1.base }) {
-                    let via = isTailscale ? (routerNames?[net]).map { "Über \($0)" } ?? "Über Tailscale" : "Über VPN (\(raw.name))"
+                    let via = isTailscale ? (routerNames?[net]).map { L("Via \($0)") } ?? L("Via Tailscale") : L("Via VPN (\(raw.name))")
                     result.append(NetworkAdapter(id: "\(raw.name)/\(net)", interface: raw.name, index: index, name: net.description, note: via, group: .vpn,
                                                  network: net, address: nil, mac: nil, router: nil, isPrimary: false, isWireless: false, routerName: isTailscale ? routerNames?[net] : nil))
                 }
@@ -79,24 +80,24 @@ public enum SystemNetwork {
             var label = labels[raw.name]?.0 ?? raw.name
             if isVirtual {
                 switch net.description {
-                case "10.211.55.0/24": label = "Parallels (gemeinsam)"
-                case "10.37.129.0/24": label = "Parallels (nur Host)"
-                default: label = "Virtuelles Netz (\(raw.name))"
+                case "10.211.55.0/24": label = L("Parallels (shared)")
+                case "10.37.129.0/24": label = L("Parallels (host only)")
+                default: label = L("Virtual network (\(raw.name))")
                 }
             }
             let router = routes.first { $0.interface == index && $0.destination.prefix == 0 && $0.gateway != nil }?.gateway
             let linkLocal = raw.ip.raw >> 16 == 0xA9FE
             result.append(NetworkAdapter(id: "\(raw.name)/\(net)", interface: raw.name, index: index, name: label,
-                                         note: linkLocal ? "\(raw.ip), ohne DHCP" : raw.ip.description, group: isVirtual ? .virtual : .mac,
+                                         note: linkLocal ? L("\(raw.ip), no DHCP") : raw.ip.description, group: isVirtual ? .virtual : .mac,
                                          network: net, address: raw.ip, mac: macs[raw.name], router: router,
                                          isPrimary: raw.name == primary, isWireless: labels[raw.name]?.1 ?? false))
         }
-        // Aktiver Adapter zuerst, Link-Local zuletzt.
+        // Active adapter first, link-local last.
         func rank(_ a: NetworkAdapter) -> Int { a.isPrimary ? 0 : a.network.base.raw >> 16 == 0xA9FE ? 2 : 1 }
         return result.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
-    /// MAC-Adressen aller Schnittstellen dieses Macs, auch der inaktiven.
+    /// MAC addresses of all interfaces of this Mac, including inactive ones.
     static func ownMACs() -> Set<String> {
         var pointer: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&pointer) == 0, let first = pointer else { return [] }
@@ -107,7 +108,7 @@ public enum SystemNetwork {
         })
     }
 
-    /// Namen der Subnet-Router aus der Tailscale-App, sofern installiert.
+    /// Names of the subnet routers from the Tailscale app, if installed.
     static func tailscaleRouters() -> [CIDR: String] {
         let paths = ["/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"]
         guard let path = paths.first(where: FileManager.default.isExecutableFile) else { return [:] }
@@ -131,7 +132,7 @@ public enum SystemNetwork {
         return result
     }
 
-    // MARK: Routing- und ARP-Tabelle
+    // MARK: Routing and ARP table
 
     private static func sysctlTable(_ type: Int32, _ flags: Int32) -> [UInt8] {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_INET, type, flags]
@@ -167,7 +168,7 @@ public enum SystemNetwork {
 
     private static func ip(_ buffer: [UInt8], _ range: Range<Int>?) -> IPv4? {
         guard let range else { return nil }
-        // Netzmasken sind gekürzt, fehlende Bytes gelten als 0.
+        // Netmasks are truncated, missing bytes count as 0.
         let bytes = (4..<8).map { range.lowerBound + $0 < range.upperBound ? UInt32(buffer[range.lowerBound + $0]) : 0 }
         return IPv4(raw: bytes.reduce(0) { $0 << 8 | $1 })
     }
@@ -222,7 +223,7 @@ public enum Vendors {
         return result
     }()
 
-    /// Zufällige, vom Gerät selbst vergebene MAC (z. B. „Private WLAN-Adresse“).
+    /// Random MAC assigned by the device itself (e.g. "Private Wi-Fi Address").
     public static func isRandom(_ mac: String) -> Bool { (UInt8(mac.prefix(2), radix: 16) ?? 0) & 2 != 0 }
     public static func name(for mac: String) -> String? {
         table[Substring(mac.replacingOccurrences(of: ":", with: "").prefix(6).uppercased())].map(String.init).flatMap { $0.hasPrefix("IEEE Registration") || $0 == "Private" ? nil : $0 }

@@ -6,7 +6,7 @@ public struct ScanConfiguration: Sendable {
     public var adapters: [NetworkAdapter]
     public var ports: [PortEntry]
     public var extraPorts: IntervalSet
-    /// Netze, deren Subnet-Router per SSH gefragt werden soll.
+    /// Networks whose subnet router should be queried over SSH.
     public var sites: [RemoteSite]
     var sshOptions: [String] = []
     public init(addresses: IntervalSet, adapters: [NetworkAdapter], ports: [PortEntry], extraPorts: IntervalSet = IntervalSet(), sites: [RemoteSite] = []) {
@@ -18,13 +18,13 @@ public struct ScanConfiguration: Sendable {
 public enum ScanEvent: Sendable {
     case progress(Double, String)
     case device(Device)
-    /// macOS blockiert den Zugriff auf das lokale Netz.
+    /// macOS blocks access to the local network.
     case localNetworkDenied
-    /// Der Scan läuft weiter, aber ein Router ließ sich nicht fragen.
+    /// The scan continues, but a router could not be queried.
     case siteFailed(String)
 }
 
-/// Führt genau einen Scan aus. `run` blockiert und gehört auf einen eigenen Thread.
+/// Performs exactly one scan. `run` blocks and belongs on its own thread.
 public final class ScanEngine: @unchecked Sendable {
     private let config: ScanConfiguration
     public let cancel: CancelFlag
@@ -36,7 +36,7 @@ public final class ScanEngine: @unchecked Sendable {
 
     public init(_ config: ScanConfiguration, cancel: CancelFlag, emit: @escaping @Sendable (ScanEvent) -> Void) {
         self.config = config; self.cancel = cancel; self.emit = emit
-        // Apps starten mit nur 256 offenen Dateien. Das reicht für parallele Verbindungen nicht.
+        // Apps start with only 256 open files. That is not enough for parallel connections.
         var limit = rlimit()
         if getrlimit(RLIMIT_NOFILE, &limit) == 0, limit.rlim_cur < 4096 { limit.rlim_cur = min(4096, limit.rlim_max); setrlimit(RLIMIT_NOFILE, &limit) }
     }
@@ -48,8 +48,8 @@ public final class ScanEngine: @unchecked Sendable {
             var d = devices[ip] ?? {
                 var fresh = Device(ip: ip)
                 let a = adapter(for: ip)
-                fresh.adapter = a?.name ?? "Automatisch"
-                // Vorläufig, damit eigene Namen schon während des Scans erscheinen. finish() setzt den endgültigen Wert.
+                fresh.adapter = a?.name ?? L("Automatic")
+                // Preliminary, so that custom names appear during the scan. finish() sets the final value.
                 fresh.network = Self.network(ip, a, initialARP)
                 return fresh
             }()
@@ -71,9 +71,9 @@ public final class ScanEngine: @unchecked Sendable {
         let local = Set(targets.filter { adapter(for: $0)?.isLocal ?? false })
         let used = Set(targets.compactMap { adapter(for: $0)?.id })
         let localAdapters = config.adapters.filter { $0.isLocal && used.contains($0.id) }
-        for a in config.adapters { if let ip = a.address, config.addresses.contains(ip.raw) { update(ip) { d in if let mac = a.mac { self.setMAC(mac, &d) }; d.names[.own] = Host.current().localizedName ?? "Dieser Mac" } } }
+        for a in config.adapters { if let ip = a.address, config.addresses.contains(ip.raw) { update(ip) { d in if let mac = a.mac { self.setMAC(mac, &d) }; d.names[.own] = Host.current().localizedName ?? L("This Mac") } } }
 
-        // 1. Bonjour und UPnP laufen parallel zum Ping.
+        // 1. Bonjour and UPnP run in parallel with ping.
         let multicast = DispatchGroup()
         var bonjour: [IPv4: BonjourInfo] = [:], upnp: [IPv4: URL] = [:]
         func startMulticast() { for a in localAdapters {
@@ -81,14 +81,14 @@ public final class ScanEngine: @unchecked Sendable {
             DispatchQueue.global().async(group: multicast) { guard let link = LocalLink(a) else { return }; let r = Multicast.ssdp(link, seconds: 3.5, cancel: self.cancel); self.lock.withLock { upnp.merge(r) { x, _ in x } } }
         } }
         startMulticast()
-        // Subnet-Router sehen MAC-Adressen und Bonjour, die durch das VPN nicht ankommen.
+        // Subnet routers see MAC addresses and Bonjour, which do not get through the VPN.
         var complete: [CIDR] = [], neighbors: [RemoteRouter.Neighbor] = [], routerNames: [IPv4: String] = [:]
         for site in config.sites where used.contains(where: { id in config.adapters.contains { $0.id == id && !$0.isLocal && $0.network == site.network } }) {
             DispatchQueue.global().async(group: multicast) {
                 let hosts = site.network.hosts
                 let ranges = self.config.addresses.ranges.filter { $0.overlaps(hosts) }.map { $0.clamped(to: hosts) }, count = ranges.reduce(0) { $0 + $1.count }
                 do {
-                    guard count <= 1024 else { throw RemoteFailure(message: "Über den Router sind höchstens 1.024 Adressen auf einmal möglich.") }
+                    guard count <= 1024 else { throw RemoteFailure(message: L("At most 1,024 addresses at a time are possible via the router.")) }
                     let router = try RemoteRouter(site, ranges: ranges, options: self.config.sshOptions)
                     defer { router.close() }
                     let relay = try router.connect(self.cancel), inner = DispatchGroup()
@@ -99,7 +99,7 @@ public final class ScanEngine: @unchecked Sendable {
                     let table = router.neighborTable(self.cancel, timeout: 15 + Double(count) / 32)
                     inner.wait()
                     if self.cancel.isCancelled { return }
-                    guard let table else { throw RemoteFailure(message: "Die Verbindung zum Router ist abgebrochen.") }
+                    guard let table else { throw RemoteFailure(message: L("The connection to the router was lost.")) }
                     self.lock.withLock {
                         neighbors += table; complete.append(site.network)
                         if let name = router.hostName { for ip in router.ownAddresses { routerNames[ip] = name } }
@@ -107,10 +107,10 @@ public final class ScanEngine: @unchecked Sendable {
                 } catch is CancellationError {} catch { self.emit(.siteFailed("\(site.network): \(error.localizedDescription)")) }
             }
         }
-        emit(.progress(0, "Suche Geräte"))
+        emit(.progress(0, L("Looking for devices")))
         var denied = ping(targets, local: local)
         if !denied, !cancel.isCancelled, local.count > 4, !lock.withLock({ devices.values.contains { $0.answeredPing && $0.names[.own] == nil } }) {
-            // Niemand antwortet: Entweder fehlt (noch) die Erlaubnis für das lokale Netz, oder sie kam erst während des Pings.
+            // Nobody answers: either permission for the local network is (still) missing, or it was granted only during the ping.
             switch routerState(localAdapters) {
             case .unreachable: denied = true
             case .open, .refused: multicast.wait(); startMulticast(); denied = ping(targets, local: local)
@@ -120,16 +120,16 @@ public final class ScanEngine: @unchecked Sendable {
         if denied { cancel.cancel(); multicast.wait(); emit(.localNetworkDenied); return [] }
         if cancel.isCancelled { multicast.wait(); readARP(local); return finish() }
 
-        // 2. ARP findet auch Geräte, die Ping blockieren.
+        // 2. ARP also finds devices that block ping.
         readARP(local)
-        // 3. Geroutete Netze haben kein ARP, dort helfen TCP-Versuche.
+        // 3. Routed networks have no ARP, TCP attempts help there.
         if !config.sites.isEmpty {
-            emit(.progress(0.3, "Frage Subnet-Router"))
+            emit(.progress(0.3, L("Querying subnet routers")))
             multicast.wait()
             for n in neighbors where config.addresses.contains(n.ip.raw) && (n.isReachable || has(n.ip)) { update(n.ip) { self.setMAC(n.mac, &$0) } }
             for (ip, name) in routerNames where config.addresses.contains(ip.raw) { update(ip) { $0.names[.device] = name } }
         }
-        // Wo der Router geantwortet hat, ist die Geräteliste schon vollständig.
+        // Where the router answered, the device list is already complete.
         let remote = targets.filter { ip in !local.contains(ip) && !has(ip) && !complete.contains { $0.contains(ip) } }
         if !remote.isEmpty, !cancel.isCancelled { discoverRemote(remote) }
         multicast.wait()
@@ -141,11 +141,11 @@ public final class ScanEngine: @unchecked Sendable {
         readARP(local)
         if cancel.isCancelled { return finish() }
 
-        // 4. Ports aller gefundenen Geräte.
+        // 4. Ports of all devices found.
         scanPorts()
         if cancel.isCancelled { return finish() }
 
-        // 5. Namen und Gerätetyp.
+        // 5. Names and device type.
         enrich(upnp)
         readARP(local)
         return finish()
@@ -169,9 +169,9 @@ public final class ScanEngine: @unchecked Sendable {
         return a.router.flatMap { arp[$0]?.mac }.map { "\($0) \(a.network)" } ?? a.network.description
     }
 
-    // MARK: Schritte
+    // MARK: Steps
 
-    /// Gibt true zurück, wenn macOS jede lokale Sendung ablehnt.
+    /// Returns true if macOS rejects every local transmission.
     private func ping(_ targets: [IPv4], local: Set<IPv4>) -> Bool {
         var sockets: [UInt32: Int32] = [:]
         func socket(_ index: UInt32) -> Int32 {
@@ -209,7 +209,7 @@ public final class ScanEngine: @unchecked Sendable {
                 if round == 0, local.contains(ip) { localSent += 1; if error == EHOSTUNREACH || error == EPERM { localRefused += 1 } }
                 if i % 8 == 7 { usleep(6_000); drain() }
                 sent += 1
-                if sent % 64 == 0 { emit(.progress(0.3 * Double(sent) / total, "Suche Geräte")) }
+                if sent % 64 == 0 { emit(.progress(0.3 * Double(sent) / total, L("Looking for devices"))) }
             }
             if round == 0, localSent > 4, localSent == targets.count, localRefused == localSent, answered.isEmpty { return true }
             let end = now() + (round == rounds - 1 ? (local.count == targets.count ? 1.0 : 2.0) : 0.4)
@@ -218,7 +218,7 @@ public final class ScanEngine: @unchecked Sendable {
         return false
     }
 
-    /// macOS lehnt gesperrte lokale Verbindungen sofort ab, obwohl der Router in der ARP-Tabelle steht.
+    /// macOS rejects blocked local connections immediately, even though the router is in the ARP table.
     private func routerState(_ adapters: [NetworkAdapter]) -> ProbeResult {
         let arp = SystemNetwork.arpTable()
         guard let a = adapters.first(where: { $0.router != nil }), let router = a.router, arp[router] != nil else { return .silent }
@@ -232,7 +232,7 @@ public final class ScanEngine: @unchecked Sendable {
 
     private func readARP(_ local: Set<IPv4>) {
         for (ip, entry) in SystemNetwork.arpTable() where local.contains(ip) {
-            // Broadcast- und Multicast-Einträge sind keine Geräte.
+            // Broadcast and multicast entries are not devices.
             guard (UInt8(entry.mac.prefix(2), radix: 16) ?? 1) & 1 == 0 else { continue }
             let known = lock.withLock { devices[ip]?.mac == entry.mac && devices[ip]?.inARP == true }
             if !known { update(ip) { self.setMAC(entry.mac, &$0); $0.inARP = true } }
@@ -245,11 +245,11 @@ public final class ScanEngine: @unchecked Sendable {
         let total = targets.count * ports.count
         TCPScanner.run(count: total, probe: { i in let ip = targets[i % targets.count]; return Probe(ip: ip, port: ports[i / targets.count], interface: self.adapter(for: ip)?.index) },
                        parallel: 128, timeout: 1.5, cancel: cancel,
-                       progress: { self.emit(.progress(0.3 + 0.2 * Double($0) / Double(total), "Suche Geräte ohne Ping")) }) { p, r, time in
+                       progress: { self.emit(.progress(0.3 + 0.2 * Double($0) / Double(total), L("Looking for devices that ignore ping"))) }) { p, r, time in
             if r == .open, open.insert(p.ip).inserted { self.update(p.ip) { $0.latency = $0.latency ?? time } }
             else if r == .refused { refused.insert(p.ip) }
         }
-        // Lehnt fast jede Adresse ab, antwortet ein Router stellvertretend. Das ist kein Lebenszeichen.
+        // If almost every address refuses, a router is answering on their behalf. That is not a sign of life.
         if targets.count < 16 || Double(refused.count) < Double(targets.count) * 0.6 { refused.subtracting(open).forEach { update($0) { _ in } } }
     }
 
@@ -259,10 +259,10 @@ public final class ScanEngine: @unchecked Sendable {
         guard !ips.isEmpty, !ports.isEmpty else { return }
         let isLocal = ips.allSatisfy { adapter(for: $0)?.isLocal ?? false }
         let total = ips.count * ports.count
-        // Portweise über alle Geräte: So bekommt jedes Gerät nur wenige Anfragen gleichzeitig.
+        // Port by port across all devices, so that each device gets only a few requests at a time.
         TCPScanner.run(count: total, probe: { i in let ip = ips[i % ips.count]; return Probe(ip: ip, port: ports[i / ips.count], interface: self.adapter(for: ip)?.index) },
                        parallel: isLocal ? min(400, ips.count * 8) : 128, timeout: isLocal ? 1.2 : 2.5, cancel: cancel,
-                       progress: { self.emit(.progress(0.5 + 0.25 * Double($0) / Double(total), "Prüfe \(ports.count) Ports auf \(ips.count) Geräten")) }) { p, r, _ in
+                       progress: { self.emit(.progress(0.5 + 0.25 * Double($0) / Double(total), L("Checking \(ports.count) ports on \(ips.count) devices"))) }) { p, r, _ in
             guard r == .open else { return }
             let entry = self.config.ports.first { $0.enabled && $0.parsed?.contains(UInt32(p.port)) == true }
             self.update(p.ip) { d in
@@ -286,7 +286,7 @@ public final class ScanEngine: @unchecked Sendable {
                 var f = lock.withLock { findings[ip] ?? Findings() }
                 f.isRouter = routers.contains(ip)
 
-                // Zuständiger DNS-Server: zuerst der Router, dann Geräte im selben Netz mit offenem Port 53.
+                // Responsible DNS server: first the router, then devices in the same network with port 53 open.
                 let net = adapter?.network ?? CIDR(ip, prefix: 24)
                 let servers = ([adapter?.router].compactMap { $0 } + withDNS.filter(net.contains)).reduce(into: [IPv4]()) { if !$0.contains($1) { $0.append($1) } }.prefix(3)
                 var dnsName: String?
@@ -318,7 +318,7 @@ public final class ScanEngine: @unchecked Sendable {
                     if let mdnsName { hinted.names[.mdns] = mdnsName }
                     f.product = Identify.web(ip, hinted, f)
                 }
-                if ports.contains(where: { $0.number == 22 }), let i = ports.firstIndex(where: { $0.number == 9100 && $0.service == "Drucken" }) { ports[i].service = "Port 9100" }
+                if ports.contains(where: { $0.number == 22 }), let i = ports.firstIndex(where: { $0.number == 9100 && ["Printing", "Drucken"].contains($0.service) }) { ports[i].service = "Port 9100" }
                 let result = f, finalPorts = ports
                 let webName = Self.webName(f.pages)
                 lock.withLock { findings[ip] = result }
@@ -336,13 +336,13 @@ public final class ScanEngine: @unchecked Sendable {
                     Classifier.apply(result, to: &d)
                 }
                 let n = lock.withLock { done += 1; return done }
-                emit(.progress(0.75 + 0.25 * Double(n) / Double(list.count), "Erkenne Geräte"))
+                emit(.progress(0.75 + 0.25 * Double(n) / Double(list.count), L("Identifying devices")))
             }
         }
         queue.waitUntilAllOperationsAreFinished()
     }
 
-    /// Letzte Möglichkeit für einen Namen: der Titel der Weboberfläche, bei Proxmox steht dort der Hostname.
+    /// Last resort for a name: the web page title. Proxmox puts the host name there.
     static func webName(_ pages: [UInt16: WebPage]) -> String? {
         for (_, page) in pages.sorted(by: { ($0.key == 8006 ? 0 : $0.key) < ($1.key == 8006 ? 0 : $1.key) }) where page.status < 400 {
             guard let title = page.title else { continue }
@@ -353,7 +353,7 @@ public final class ScanEngine: @unchecked Sendable {
         return nil
     }
 
-    /// UUIDs und lange Hexfolgen sind als Name unbrauchbar.
+    /// UUIDs and long hex strings are useless as names.
     static func isOpaque(_ name: String) -> Bool {
         name.isEmpty || name.range(of: #"^[0-9a-fA-F-]{20,}$"#, options: .regularExpression) != nil || IPv4(name) != nil
             || name.range(of: #"^(ip-)?\d+-\d+-\d+-\d+$"#, options: .regularExpression) != nil

@@ -24,19 +24,19 @@ import Foundation
         s.ready(); quick.ready()
         for _ in 0..<2 { s.endRound(answered: [:]) }
         s.endRound(answered: [a: ip("10.0.0.5")])
-        #expect(s.items.isEmpty) // kurze Aussetzer zählen nicht
+        #expect(s.items.isEmpty) // short dropouts do not count
         for _ in 0..<5 { s.endRound(answered: [:]) }
         s.endRound(answered: [a: ip("10.0.0.5")])
         #expect(s.items[a]?.reason == .returned)
         quick.observe(Frame(mac: a, isJoining: true))
-        #expect(quick.items.isEmpty) // nur WLAN erneuert
+        #expect(quick.items.isEmpty) // only renewed Wi-Fi
         quick.endRound(answered: [:]); quick.observe(Frame(mac: a, isJoining: true))
         #expect(quick.items[a]?.reason == .returned && quick.items[a]?.ip == ip("10.0.0.5"))
     }
     @Test func addressArrivesLater() {
         var s = state(); s.ready()
         s.observe(Frame(mac: a))
-        #expect(s.items.isEmpty) // unauffälliger Verkehr ohne Adresse
+        #expect(s.items.isEmpty) // inconspicuous traffic without an address
         s.observe(Frame(mac: a, hostName: "esp-1", isJoining: true))
         #expect(s.items[a] != nil && s.items[a]?.ip == nil)
         s.observe(Frame(mac: a, ip: ip("169.254.3.4"))); #expect(s.items[a]?.isLinkLocal == true && s.items[a]?.isForeign == true)
