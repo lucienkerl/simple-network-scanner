@@ -1,0 +1,32 @@
+name: Netzwerkscanner
+options:
+  developmentLanguage: de
+  deploymentTarget: { macOS: "15.0" }
+packages:
+  ScanKit: { path: ScanKit }
+targets:
+  Netzwerkscanner:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies: [{ package: ScanKit }]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Netzwerkscanner
+        CFBundleShortVersionString: "0.4"
+        CFBundleVersion: "1"
+        CFBundleLocalizations: [de]
+        LSApplicationCategoryType: public.app-category.utilities
+        NSLocalNetworkUsageDescription: Netzwerkscanner sucht Geräte in deinem Netzwerk und zeigt dir ihre IP-Adressen.
+        NSBonjourServices: [_http._tcp, _esphomelib._tcp, _wled._tcp, _shelly._tcp]
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.netzwerkscanner
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
