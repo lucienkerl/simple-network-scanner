@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\ScanKit\Sources\ScanKit\Resources\oui.tsv" LogicalName="oui.tsv" />
+    <EmbeddedResource Include="relay.py" LogicalName="relay.py" />
+    <InternalsVisibleTo Include="ScanKit.Tests" />
+    <InternalsVisibleTo Include="scancli" />
+  </ItemGroup>
+</Project>

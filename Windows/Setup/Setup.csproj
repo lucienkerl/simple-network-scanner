@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 gehört zu Windows, das Setup braucht also selbst nichts weiter. Mit /p:Payload=… wird die App eingebettet, ohne entsteht das Deinstallationsprogramm. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName Condition="'$(Payload)' != ''">Netzwerkscanner-Setup</AssemblyName>
+    <AssemblyName Condition="'$(Payload)' == ''">Deinstallieren</AssemblyName>
+    <AssemblyTitle>Netzwerkscanner Setup</AssemblyTitle>
+    <Product>Netzwerkscanner</Product>
+    <Version>0.4.0</Version>
+    <ApplicationIcon>..\App\Assets\Netzwerkscanner.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="Microsoft.CSharp" />
+    <EmbeddedResource Include="$(Payload)" LogicalName="app.zip" Condition="'$(Payload)' != ''" />
+  </ItemGroup>
+</Project>
