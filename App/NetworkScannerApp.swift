@@ -6,7 +6,7 @@ struct NetworkScannerApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window(L("Network Scanner"), id: "main") {
+        Window(L("Simple Network Scanner"), id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 1080, minHeight: 560)

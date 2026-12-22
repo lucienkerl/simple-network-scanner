@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Network Scanner</string>
+	<string>Simple Network Scanner</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -42,6 +42,6 @@
 		<string>_shelly._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Network Scanner looks for devices on your network and shows their IP addresses.</string>
+	<string>Simple Network Scanner looks for devices on your network and shows their IP addresses.</string>
 </dict>
 </plist>

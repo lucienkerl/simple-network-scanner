@@ -32,7 +32,7 @@ public final class PacketAccess: @unchecked Sendable {
         defer { AuthorizationFree(reference, [.destroyRights]) }
         let status = "sys.openfile.readwrite.\(path)".withCString { right in
             kAuthorizationEnvironmentPrompt.withCString { key in
-                L("Network Scanner wants to look for devices with a foreign IP address and needs to read network packets to do so.\n\n").withCString { text in
+                L("Simple Network Scanner wants to look for devices with a foreign IP address and needs to read network packets to do so.\n\n").withCString { text in
                     var item = AuthorizationItem(name: right, valueLength: 0, value: nil, flags: 0)
                     var prompt = AuthorizationItem(name: key, valueLength: strlen(text), value: UnsafeMutableRawPointer(mutating: text), flags: 0)
                     return withUnsafeMutablePointer(to: &item) { i in withUnsafeMutablePointer(to: &prompt) { p in

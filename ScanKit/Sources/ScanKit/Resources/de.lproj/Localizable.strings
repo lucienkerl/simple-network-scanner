@@ -154,8 +154,8 @@
 "Name or Bonjour service of a mobile device" = "Name oder Bonjour-Dienst eines Mobilgeräts";
 "Network device" = "Netzwerkgerät";
 "Network Scan %@ %@.csv" = "Netzwerkscan %@ %@.csv";
-"Network Scanner wants to look for devices with a foreign IP address and needs to read network packets to do so.\n\n" = "Netzwerkscanner möchte Geräte mit fremder IP-Adresse suchen und muss dafür Netzwerkpakete lesen.\n\n";
-"Network Scanner" = "Netzwerkscanner";
+"Simple Network Scanner wants to look for devices with a foreign IP address and needs to read network packets to do so.\n\n" = "Simple Network Scanner möchte Geräte mit fremder IP-Adresse suchen und muss dafür Netzwerkpakete lesen.\n\n";
+"Simple Network Scanner" = "Simple Network Scanner";
 "Network" = "Netzwerk";
 "Networking" = "Netzwerk";
 "New IP" = "Neue IP";

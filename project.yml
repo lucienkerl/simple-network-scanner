@@ -13,18 +13,18 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Network Scanner
+        CFBundleDisplayName: Simple Network Scanner
         LSHasLocalizedDisplayName: true
         CFBundleShortVersionString: "0.4"
         CFBundleVersion: "1"
         CFBundleLocalizations: [en, de]
         LSApplicationCategoryType: public.app-category.utilities
-        NSLocalNetworkUsageDescription: Network Scanner looks for devices on your network and shows their IP addresses.
+        NSLocalNetworkUsageDescription: Simple Network Scanner looks for devices on your network and shows their IP addresses.
         NSBonjourServices: [_http._tcp, _esphomelib._tcp, _wled._tcp, _shelly._tcp]
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
     settings:
       base:
-        PRODUCT_NAME: Network Scanner
+        PRODUCT_NAME: Simple Network Scanner
         PRODUCT_MODULE_NAME: NetworkScanner
         PRODUCT_BUNDLE_IDENTIFIER: local.netzwerkscanner
         SWIFT_VERSION: "5.0"
