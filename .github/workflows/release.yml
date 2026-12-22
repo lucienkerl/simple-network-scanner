@@ -14,7 +14,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Compare the tag with the version
         if: github.ref_type == 'tag'
-        run: grep -qF "CFBundleShortVersionString: \"${GITHUB_REF_NAME#v}\"" project.yml
+        run: |
+          grep -qF "CFBundleShortVersionString: \"${GITHUB_REF_NAME#v}\"" project.yml
       - run: sudo xcode-select -s /Applications/Xcode_27.3.app
       - run: swift test --package-path ScanKit
       - name: Load certificate and notary credentials
