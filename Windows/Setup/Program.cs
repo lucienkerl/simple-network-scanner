@@ -36,7 +36,7 @@ static class Program
             Application.Run(new SetupForm());
             return 0;
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
+        catch (Exception e)
         {
             if (!silent) MessageBox.Show(e.Message, Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
@@ -120,7 +120,7 @@ static class Program
         {
             var isUpdate = File.Exists(Exe);
             AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96);
-            Font = new Font("Segoe UI", 9.75f); BackColor = Color.White; Text = Name; Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+            Font = new Font("Segoe UI", 9.75f); BackColor = Color.White; Text = Name; Icon = new Icon(Assembly.GetExecutingAssembly().GetManifestResourceStream("setup.ico")); // ExtractAssociatedIcon fails on network paths
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(440, 190);
             var title = new Label { Text = isUpdate ? T("Update Simple Network Scanner", "Simple Network Scanner aktualisieren") : T("Install Simple Network Scanner", "Simple Network Scanner installieren"), Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(22, 20) };
             var text = new Label { Text = isUpdate ? T("History and settings are kept.", "Verlauf und Einstellungen bleiben erhalten.") : T("Installs only for your user account. Administrator rights are not required.", "Wird nur für dein Benutzerkonto eingerichtet. Administratorrechte sind nicht nötig."), Location = new Point(25, 60), Size = new Size(395, 44) };

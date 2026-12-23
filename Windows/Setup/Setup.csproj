@@ -11,7 +11,7 @@
     <AssemblyTitle>Simple Network Scanner Setup</AssemblyTitle>
     <Product>Simple Network Scanner</Product>
     <!-- publish.ps1 passes the version of the app. -->
-    <Version>0.5.0</Version>
+    <Version>0.5.1</Version>
     <ApplicationIcon>..\App\Assets\NetworkScanner.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
@@ -21,6 +21,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="Microsoft.CSharp" />
+    <EmbeddedResource Include="..\App\Assets\NetworkScanner.ico" LogicalName="setup.ico" />
     <EmbeddedResource Include="$(Payload)" LogicalName="app.zip" Condition="'$(Payload)' != ''" />
   </ItemGroup>
 </Project>

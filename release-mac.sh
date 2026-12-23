@@ -11,7 +11,8 @@ ditto "build/Build/Products/Release/Simple Network Scanner.app" "$app"
 codesign --force --options runtime --timestamp --sign "$identity" "$app"
 codesign --verify --strict --deep "$app"
 
-notarize() { xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait; }
+keychain=(); [[ -n "${NOTARY_KEYCHAIN:-}" ]] && keychain=(--keychain "$NOTARY_KEYCHAIN")
+notarize() { xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" $keychain --wait; }
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   ditto -c -k --keepParent "$app" $out/notarize.zip; notarize $out/notarize.zip; rm $out/notarize.zip
   xcrun stapler staple "$app"
